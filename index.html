@@ -1,0 +1,2669 @@
+<!doctype html>
+<!-- Copyright 2026 airokz and contributors. SPDX-License-Identifier: Apache-2.0. Full license below. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+  <title>Jot — Local notes</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%236253d9'/%3E%3Cpath d='M13 11h10l5 5v13H13zM18 20h6m-6 4h6' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #292737;
+      background: #f4f3f0;
+      --accent: #6253d9;
+      --accent-dark: #4e40bb;
+      --tint: #eeebfd;
+      --line: #e7e4eb;
+      --muted: #6f6b7b;
+      --nav: #faf9f6;
+    }
+    body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-columns: 262px minmax(0, 1fr); overflow: hidden; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 1px solid var(--line); background: white; border-radius: 8px; padding: 8px 11px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+    button:hover { background: #f6f4ff; border-color: #cfc7f3; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid #8b7bea; outline-offset: 3px; }
+    kbd { font: inherit; white-space: nowrap; }
+    .icon { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+    .primary { color: white; background: var(--accent); border-color: var(--accent); font-weight: 650; }
+    .primary:hover { color: white; background: var(--accent-dark); border-color: var(--accent-dark); }
+    .ghost { background: transparent; border-color: transparent; }
+    .icon-button { padding: 5px; width: 29px; height: 29px; flex: none; }
+    .sidebar { display: flex; flex-direction: column; min-height: 0; background: var(--nav); border-right: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 23px 20px 20px; }
+    .logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--accent); color: white; box-shadow: 0 2px 6px #6253d92b; }
+    .logo .icon { width: 22px; height: 22px; }
+    .brand strong { display: block; font-size: 22px; line-height: 1; letter-spacing: -.8px; }
+    .brand small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .search { display: flex; align-items: center; gap: 8px; margin: 0 15px 15px; padding: 0 9px; height: 36px; border: 1px solid var(--line); background: white; border-radius: 8px; color: var(--muted); }
+    .search:focus-within { border-color: #a898f0; box-shadow: 0 0 0 2px #e8e2fd; }
+    .search input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; font-size: 12px; }
+    .search kbd { color: var(--muted); font-size: 10px; padding: 2px 4px; background: #f4f2f7; border-radius: 4px; }
+    .nav { flex: 1; overflow: auto; padding: 0 12px 16px; }
+    .nav-group + .nav-group { margin-top: 20px; }
+    .nav-heading { min-height: 32px; display: flex; align-items: center; gap: 7px; margin: 0 2px 4px; padding: 0 4px; }
+    .nav-heading h2 { flex: 1; margin: 0; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.05px; }
+    .note-row { width: 100%; justify-content: flex-start; text-align: left; padding: 8px 10px; margin-bottom: 3px; background: transparent; border-color: transparent; min-width: 0; }
+    .note-row .icon { color: #807c8f; }
+    .note-row[aria-current="page"] { color: var(--accent-dark); background: var(--tint); border-color: #dcd5f8; }
+    .note-row[aria-current="page"] .icon { color: var(--accent); }
+    .row-title { font-size: 12px; line-height: 1.3; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .row-detail { color: var(--muted); font-size: 10px; }
+    .folder-row { display: flex; align-items: center; gap: 2px; margin: 6px 0 3px; }
+    .folder-toggle { flex: 1; min-width: 0; justify-content: flex-start; border-color: transparent; background: transparent; padding: 6px; font-size: 12px; font-weight: 600; }
+    .folder-toggle .chevron { width: 12px; height: 12px; transform: rotate(0); }
+    .folder-toggle[aria-expanded="true"] .chevron { transform: rotate(90deg); }
+    .folder-toggle .name { overflow: hidden; text-overflow: ellipsis; }
+    .folder-contents { padding-left: 12px; }
+    .nav-message { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 6px 9px; }
+    #quick-location .note-row { color: var(--muted); font-size: 11px; }
+    .open-card { width: 100%; justify-content: flex-start; color: #5a4bbb; background: #f2f0f9; border: 1px dashed #d9d2ec; padding: 11px 9px; font-size: 12px; }
+    .sidebar-bottom { border-top: 1px solid var(--line); padding: 12px; }
+    .sidebar-bottom button { width: 100%; justify-content: flex-start; color: var(--muted); font-size: 12px; }
+    .main { display: grid; min-width: 0; min-height: 0; grid-template-rows: 64px minmax(0, 1fr) 37px; }
+    .topbar { background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; min-width: 0; }
+    .crumbs, .actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .crumbs { font-size: 12px; color: var(--muted); }
+    .crumbs .divider { width: 13px; height: 13px; color: #9691a4; }
+    .crumbs strong, #crumb-folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .crumbs strong { color: #383548; font-weight: 600; }
+    .actions { flex-shrink: 0; }
+    .actions button { font-size: 12px; min-height: 34px; }
+    #quick-note kbd { border: 1px solid #ffffff5d; padding: 1px 4px; border-radius: 4px; font-size: 10px; }
+    #nav-toggle { display: none; }
+    .workspace { position: relative; min-height: 0; overflow: hidden; background: #f5f4f1; }
+    #board-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; background-image: radial-gradient(circle, #c9c4d2 1px, transparent 1.15px); }
+    #board-viewport[data-pan="true"] { cursor: grab; }
+    #board-viewport[data-drag="pan"] { cursor: grabbing; }
+    #board-viewport[data-connecting="true"] .board-item { cursor: crosshair; }
+    #editor { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+    .connections { position: absolute; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+    .connections path { stroke: #8c79c7; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+    #board-viewport[data-connecting="true"] .connections path { pointer-events: stroke; cursor: crosshair; }
+    #board-viewport[data-connecting="true"] .connections path:hover { stroke: #cc4659; stroke-width: 5; }
+    .board-item { position: absolute; background: white; border: 1px solid #e1dce8; border-radius: 10px; box-shadow: 0 4px 14px #352a4a0b; overflow: visible; min-width: 0; }
+    .board-item[data-selected="true"] { border-color: #9f8ce8; box-shadow: 0 0 0 1px #b6a7ef, 0 4px 14px #352a4a12; }
+    .board-item[data-link-start="true"] { border-color: #6a54cb; box-shadow: 0 0 0 3px #ab98ef66; }
+    .block-bar { height: 29px; padding: 2px 6px; border-bottom: 1px solid #eeeaf2; border-radius: 9px 9px 0 0; background: #fbfafc; display: flex; align-items: center; gap: 5px; user-select: none; }
+    .block-grip { flex: 1; align-self: stretch; justify-content: flex-start; font-size: 11px; color: var(--muted); cursor: grab; padding: 0 4px; min-width: 0; }
+    .block-bar .icon { width: 14px; height: 14px; }
+    .block-bar .icon-button { height: 23px; width: 24px; padding: 3px; }
+    .resize-grip { background: white; color: var(--accent); position: absolute; right: -5px; bottom: -5px; width: 15px; height: 15px; padding: 0; border: 1px solid #d5c9f3; cursor: nwse-resize; touch-action: none; z-index: 1; opacity: 0; }
+    .board-item:is(:hover, :focus-within, [data-selected="true"]) .resize-grip { opacity: 1; }
+    .resize-grip .icon { width: 10px; height: 10px; }
+    .board-item figure { display: block; margin: 0; background: #faf9fc; border-radius: 0 0 9px 9px; overflow: hidden; }
+    .image-item .image-stack, .image-item .image-stack img { width: 100%; }
+    .image-item .image-stack { cursor: grab; }
+    .image-stack { display: block; position: relative; width: fit-content; max-width: 100%; user-select: none; }
+    .image-stack img { display: block; max-width: 100%; height: auto; }
+    .image-stack .marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .block-text { font-size: 15px; line-height: 1.62; min-height: 88px; padding: 12px 15px; overflow-wrap: anywhere; outline: none; }
+    .block-text:empty::before, .block-text[data-empty="true"]::before { content: attr(aria-placeholder); color: #777383; pointer-events: none; }
+    .block-text p { margin: 0 0 9px; }
+    .block-text p:last-child { margin-bottom: 0; }
+    .block-text h1, .block-text h2, .block-text h3 { line-height: 1.26; margin: 9px 0 5px; }
+    .block-text ul, .block-text ol { padding-left: 22px; margin: 5px 0; }
+    .block-text blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #c5bafa; }
+    .block-text pre { white-space: pre-wrap; background: #f4f2f8; padding: 9px; }
+    .block-text a { color: var(--accent-dark); }
+    .board-controls { pointer-events: none; position: absolute; top: 15px; left: 16px; right: 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; z-index: 2; }
+    .note-heading, .toolbar, .zoom-tools { pointer-events: auto; display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 5px; box-shadow: 0 3px 12px #352a4a0a; }
+    .note-heading { min-width: 0; min-height: 40px; padding: 5px 10px; }
+    #note-title { border: 0; outline: 0; background: none; min-width: 45px; width: clamp(68px, 17vw, 260px); padding: 3px 1px; font-size: 14px; font-weight: 700; }
+    #note-title::placeholder { color: #797481; }
+    #note-title:focus-visible { box-shadow: 0 2px #cfc5fa; }
+    .sample-tag { color: #594bb8; background: #f0edff; border-radius: 5px; padding: 3px 6px; font-size: 10px; font-weight: 650; }
+    .toolbar { flex-wrap: wrap; }
+    .toolbar button, .zoom-tools button { min-width: 30px; min-height: 28px; padding: 4px 6px; font-size: 12px; }
+    .toolbar button[aria-pressed="true"], .mark-tools button[aria-pressed="true"] { color: var(--accent-dark); background: var(--tint); border-color: #ddd6fb; }
+    .tool-divider { height: 19px; width: 1px; margin: 0 3px; background: var(--line); }
+    #board-tip { position: absolute; bottom: 14px; left: 16px; max-width: calc(100% - 190px); margin: 0; color: var(--muted); font-size: 11px; background: #f8f7f4; padding: 5px 7px; border-radius: 5px; pointer-events: none; }
+    .zoom-tools { position: absolute; bottom: 12px; right: 16px; z-index: 2; }
+    #zoom-value { font-variant-numeric: tabular-nums; min-width: 45px; text-align: center; font-size: 11px; color: var(--muted); }
+    .is-dragging #board-viewport { box-shadow: inset 0 0 0 2px #9f8ce8; }
+    .statusbar { min-width: 0; display: flex; gap: 8px; align-items: center; padding: 0 24px; background: #faf9f7; color: var(--muted); border-top: 1px solid var(--line); font-size: 11px; }
+    #status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #status[data-error="true"] { color: #a03632; }
+    #word-count { margin-left: auto; white-space: nowrap; }
+    dialog { width: min(520px, calc(100vw - 26px)); max-height: calc(100dvh - 26px); padding: 0; border: 1px solid var(--line); border-radius: 14px; color: inherit; background: white; box-shadow: 0 20px 85px #21163539; }
+    dialog::backdrop { background: #29233766; }
+    .dialog-head, .dialog-foot { padding: 12px 16px; display: flex; align-items: center; gap: 8px; }
+    .dialog-head { border-bottom: 1px solid var(--line); }
+    .dialog-head h2 { margin: 0; font-size: 15px; }
+    .dialog-head > button { margin-left: auto; }
+    .dialog-foot { justify-content: flex-end; border-top: 1px solid var(--line); }
+    .dialog-copy { padding: 4px 17px; line-height: 1.55; }
+    .dialog-copy p { margin: 12px 0; }
+    #annotation { width: min(960px, calc(100vw - 24px)); }
+    .mark-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+    .mark-tools button { font-size: 12px; padding: 5px 7px; }
+    #colors { display: flex; gap: 5px; padding: 0 5px; }
+    #colors button { width: 22px; height: 22px; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 1px var(--line); }
+    #colors button[aria-pressed="true"] { box-shadow: 0 0 0 2px #51455f; }
+    #mark-preview { padding: 12px; display: grid; place-items: center; background: #f2f0f5; }
+    #mark-preview .image-stack img { width: auto; max-height: min(65dvh, 640px); object-fit: contain; }
+    #mark-preview .marks { pointer-events: auto; touch-action: none; cursor: crosshair; }
+    #mark-preview[data-tool="select"] .marks { cursor: default; }
+    #mark-preview[data-tool="select"] .marks g { cursor: pointer; }
+    #mark-preview .marks [data-selected] { filter: drop-shadow(0 0 3px #201631cc); }
+    @media (max-width: 960px) {
+      body { grid-template-columns: 221px minmax(0, 1fr); }
+      .board-controls { flex-wrap: wrap; justify-content: flex-start; }
+      .topbar, .statusbar { padding-left: 16px; padding-right: 16px; }
+    }
+    @media (max-width: 680px) {
+      body { grid-template-columns: minmax(0, 1fr); }
+      .main { grid-column: 1; grid-row: 1; grid-template-rows: 54px minmax(0, 1fr) 34px; }
+      .sidebar { display: none; position: fixed; inset: 54px auto 34px 0; width: min(260px, 90vw); z-index: 3; box-shadow: 7px 0 24px #291b4725; }
+      body[data-nav="open"] .sidebar { display: flex; }
+      #nav-toggle { display: inline-flex; }
+      .topbar { padding: 0 8px; gap: 6px; }
+      .crumbs, .actions { gap: 4px; }
+      .crumbs .divider, .crumbs strong, #quick-note kbd, .actions .compact-label { display: none; }
+      .board-controls { top: 8px; left: 8px; right: 8px; gap: 5px; }
+      .toolbar { gap: 1px; }
+      .toolbar .tool-divider { margin: 0 2px; }
+      #board-tip { left: 7px; }
+      .zoom-tools { right: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 4H5v16h14v-7M8 16h3m0-4 7.7-7.7 2 2L13 14h-2z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.8"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6zM14 4v4h4M9 12h6m-6 4h6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-connect" viewBox="0 0 24 24"><path d="M9 17H7a5 5 0 0 1 0-10h3m5 0h2a5 5 0 0 1 0 10h-3M8 12h8"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v6h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-ordered" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 4h1v4M3.5 12c.5-1 2-1 2.2 0 .2 1-1 1.7-2 2.8h2.4m-2.7 3h2l-1 1h.5a1 1 0 0 1 0 2h-1"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 17 4-4 3 3 4-5 5 6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 1-5L16.5 3.5l4 4L9 19zm10-14 4 4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M19 11a7 7 0 1 0-2 6m2-11v5h-5"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><path d="M7 6h.01M7 12h.01M7 18h.01M13 6h.01M13 12h.01M13 18h.01" stroke-width="3"/></symbol>
+    <symbol id="i-resize" viewBox="0 0 24 24"><path d="M8 20 20 8M14 20l6-6"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  </svg>
+
+  <aside class="sidebar" id="sidebar" aria-label="Note navigation">
+    <div class="brand"><div class="logo" aria-hidden="true"><svg class="icon"><use href="#i-logo"></use></svg></div><div><strong>Jot</strong><small>Local notes</small></div></div>
+    <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><input id="filter" type="search" aria-label="Find a note" placeholder="Find a note…"><kbd data-shortcut="K">⌘ K</kbd></label>
+    <nav class="nav" aria-label="Notes and folders">
+      <section class="nav-group" aria-labelledby="quick-heading">
+        <div class="nav-heading"><h2 id="quick-heading">Quick Notes</h2><button class="ghost icon-button" id="quick-refresh" aria-label="Refresh Quick Notes folder" title="Refresh Quick Notes folder" hidden><svg class="icon" aria-hidden="true"><use href="#i-reload"></use></svg></button></div>
+        <div id="quick-list"></div>
+        <div id="quick-location"></div>
+      </section>
+      <section class="nav-group" aria-labelledby="projects-heading">
+        <div class="nav-heading"><h2 id="projects-heading">Projects</h2><button class="ghost icon-button" id="open-project" aria-label="Open another project folder" title="Open another project folder" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button></div>
+        <button id="open-first-folder" class="open-card"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg> Open a project folder</button>
+        <div id="project-list"></div>
+      </section>
+    </nav>
+    <div class="sidebar-bottom"><button id="storage-help" class="ghost"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> Storage and shortcuts</button></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <button id="nav-toggle" class="ghost icon-button" aria-label="Show note navigation" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg></button>
+        <span id="crumb-folder">Quick Notes</span><svg class="icon divider" aria-hidden="true"><use href="#i-chevron"></use></svg><strong id="crumb-note">Opening…</strong>
+      </div>
+      <div class="actions">
+        <button id="copy-note" hidden>Copy to Quick Notes</button>
+        <button id="save-note" aria-label="Save" title="Save (⌘ S)" hidden><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg><span class="compact-label">Save</span></button>
+        <button id="download" aria-label="Download HTML" title="Download HTML" disabled><svg class="icon" aria-hidden="true"><use href="#i-down"></use></svg><span class="compact-label">Download HTML</span></button>
+        <button id="quick-note" class="primary" aria-keyshortcuts="Meta+Shift+Y Control+Shift+Y" title="New Quick Note" disabled><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg> Quick note <kbd data-shortcut="⇧ Y">⌘ ⇧ Y</kbd></button>
+      </div>
+    </header>
+    <div class="workspace" id="workspace">
+      <div id="board-viewport" aria-label="Freeform note workspace" tabindex="0">
+        <div id="editor"></div>
+      </div>
+      <div class="board-controls">
+        <div class="note-heading"><span id="sample-tag" class="sample-tag" hidden>Sample</span><input id="note-title" maxlength="160" placeholder="Untitled note" aria-label="Note title" disabled></div>
+        <div class="toolbar" id="board-toolbar" aria-label="Canvas and text tools" role="group">
+          <button id="add-text" class="ghost"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Text</button>
+          <button id="connect-blocks" class="ghost" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-connect"></use></svg> Connect</button>
+          <span class="tool-divider" aria-hidden="true"></span>
+          <button class="ghost" data-command="bold" title="Bold" aria-label="Bold" aria-pressed="false"><strong>B</strong></button>
+          <button class="ghost" data-command="italic" title="Italic" aria-label="Italic" aria-pressed="false"><em>I</em></button>
+          <button class="ghost" data-command="underline" title="Underline" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+          <span class="tool-divider" aria-hidden="true"></span>
+          <button class="ghost" data-command="formatBlock" title="Toggle heading" aria-label="Toggle heading" aria-pressed="false"><strong>H</strong></button>
+          <button class="ghost" data-command="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg></button>
+          <button class="ghost" data-command="insertOrderedList" title="Numbered list" aria-label="Numbered list" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-ordered"></use></svg></button>
+          <span class="tool-divider" aria-hidden="true"></span>
+          <button id="insert-image" class="ghost"><svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg> Image</button>
+          <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+        </div>
+      </div>
+      <p id="board-tip">Drag the background to pan · Double-click to add text</p>
+      <div class="zoom-tools" aria-label="Canvas zoom" role="group">
+        <button id="zoom-out" class="ghost" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+        <output id="zoom-value" aria-label="Zoom level">100%</output>
+        <button id="zoom-in" class="ghost" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+        <button id="fit-board" class="ghost" aria-label="Fit all blocks">Fit</button>
+      </div>
+    </div>
+    <footer class="statusbar"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span id="status" role="status">Opening notes…</span><span id="word-count"></span></footer>
+  </main>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="dialog-head"><h2 id="help-title">Storage and shortcuts</h2><button class="ghost icon-button" aria-label="Close help" data-close><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+    <div class="dialog-copy">
+      <p><strong>Quick Notes.</strong> Start typing, then click Save to choose a Finder folder. Once the HTML file is written, the note appears under Projects.</p>
+      <p><strong>Projects.</strong> Open a Finder folder in Chrome. Jot lists the HTML files in that folder, and the plus button makes a note there. HTML from other apps opens as a read-only preview.</p>
+      <p><strong>Files.</strong> Download HTML creates a self-contained copy with the screenshots and markup included. Browser drafts stay in this browser profile. Reconnect a folder if Chrome asks for permission.</p>
+      <p><strong>Canvas.</strong> Drag the background or hold Space and drag to pan. Double-click empty space to add text. Drag a block by its grip and resize it from the bottom right. Choose Connect and click two blocks to link them. In Connect mode, click an arrow to remove it.</p>
+      <p><kbd data-shortcut="⇧ Y">⌘ ⇧ Y</kbd> Quick note · <kbd data-shortcut="K">⌘ K</kbd> Find a note · <kbd data-shortcut="S">⌘ S</kbd> Save</p>
+    </div>
+  </dialog>
+
+  <dialog id="annotation" aria-labelledby="annotation-title">
+    <div class="dialog-head"><h2 id="annotation-title">Annotate screenshot</h2><button class="ghost icon-button" aria-label="Close annotation" data-close><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+    <div class="mark-tools" role="group" aria-label="Annotation tools">
+      <button data-tool="select" aria-pressed="false">Select</button>
+      <button data-tool="pen" aria-pressed="false">Pen</button>
+      <button data-tool="arrow" aria-pressed="false">Arrow</button>
+      <button data-tool="box" aria-pressed="false">Box</button>
+      <div id="colors" role="group" aria-label="Markup color"></div>
+      <button id="undo-mark" disabled>Undo</button>
+      <button id="remove-mark" disabled>Delete mark</button>
+    </div>
+    <div id="mark-preview"></div>
+    <div class="dialog-foot"><button data-close>Cancel</button><button id="apply-marks" class="primary">Apply markup</button></div>
+  </dialog>
+
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const editor = $("editor");
+    const title = $("note-title");
+    const viewport = $("board-viewport");
+    const blocks = new Map();
+    const boardObserver = new ResizeObserver(drawConnections);
+    let camera = { x: 0, y: 0, zoom: 1 };
+    let boardLinks = [];
+    let linkLayer;
+    let selectedBlock;
+    let linkStart;
+    let connecting = false;
+    let gesture;
+    let spaceHeld = false;
+    const quickId = "quick";
+    const sampleId = "example";
+    const svgNS = "http://www.w3.org/2000/svg";
+    const imageMime = /^image\/(?:png|jpeg|webp|gif)$/i;
+    const embeddedImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+    const textTags = new Set("P DIV BR B STRONG I EM U S STRIKE DEL H1 H2 H3 H4 UL OL LI BLOCKQUOTE PRE CODE A SPAN HR SUB SUP".split(" "));
+    const palette = new Map([["Red", "#e04550"], ["Violet", "#6253d9"], ["Green", "#12865c"], ["Amber", "#b86408"], ["Ink", "#253047"]]);
+    const editableTools = [...document.querySelectorAll("[data-command], #insert-image")];
+    const notes = new Map();
+    const folders = new Map();
+    const pendingCache = new Map();
+    const writing = new Set();
+    let db;
+    let active;
+    let selection;
+    let annotation;
+    let notice;
+    let opening = 0;
+    let ready = false;
+    let cacheFailure = false;
+    let dragDepth = 0;
+
+    function icon(name, extraClass = "") {
+      const node = document.createElementNS(svgNS, "svg");
+      node.setAttribute("class", "icon " + extraClass);
+      node.setAttribute("aria-hidden", "true");
+      const use = document.createElementNS(svgNS, "use");
+      use.setAttribute("href", "#i-" + name);
+      node.append(use);
+      return node;
+    }
+
+    function button(text, { label = text, glyph, className = "" } = {}) {
+      const node = document.createElement("button");
+      node.className = className;
+      if (label) {
+        node.setAttribute("aria-label", label);
+        node.title = label;
+      }
+      if (glyph) node.append(icon(glyph));
+      if (text) node.append(text);
+      return node;
+    }
+
+    function newNote(projectId, values = {}) {
+      return {
+        id: crypto.randomUUID(), projectId, title: "", derivedTitle: "", html: "", board: null, updated: Date.now(),
+        filename: "", diskStamp: "", dirty: true, ...values
+      };
+    }
+
+    function noteTitle(note) {
+      return note.title.trim() || note.derivedTitle || "Untitled note";
+    }
+
+    function folderName(id) {
+      return id === quickId ? "Quick Notes" : folders.get(id)?.handle.name || "Project";
+    }
+
+    function filenameTitle(name) {
+      return name.replace(/\.html?$/i, "");
+    }
+
+    function noteFilename(note) {
+      const name = noteTitle(note).replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
+        .replace(/^\.+|[. ]+$/g, "").trim().slice(0, 90);
+      return (name || "Untitled note") + ".html";
+    }
+
+    function readDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("jot-notes", 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore("notes", { keyPath: "id" });
+          request.result.createObjectStore("folders", { keyPath: "id" });
+          request.result.createObjectStore("settings");
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function read(store, key) {
+      return new Promise((resolve, reject) => {
+        const table = db.transaction(store).objectStore(store);
+        const request = key ? table.get(key) : table.getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function put(store, value, key) {
+      if (!db) return Promise.reject(new Error("Browser storage is unavailable"));
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(store, "readwrite");
+        const table = transaction.objectStore(store);
+        if (key !== undefined) table.put(value, key);
+        else table.put(value);
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(transaction.error);
+      });
+    }
+
+    function flushCache(note) {
+      clearTimeout(pendingCache.get(note.id));
+      pendingCache.delete(note.id);
+      if (note.readOnly) return;
+      put("notes", note).then(setStatus).catch(() => {
+        cacheFailure = true;
+        setStatus();
+      });
+    }
+
+    function bufferCache(note) {
+      clearTimeout(pendingCache.get(note.id));
+      pendingCache.set(note.id, setTimeout(() => flushCache(note), 240));
+    }
+
+    function message(text, isError = false) {
+      notice = { text, isError };
+      setStatus();
+    }
+
+    function isFileNote(note) {
+      return note && note.projectId !== quickId && !note.readOnly && folders.has(note.projectId);
+    }
+
+    function setStatus() {
+      let text = "Opening notes…";
+      let error = false;
+      if (notice) {
+        text = notice.text;
+        error = notice.isError;
+      } else if (active?.readOnly) {
+        text = "Read-only preview · Copy to Quick Notes to edit";
+      } else if (writing.has(active?.id)) {
+        text = active?.projectId === quickId ? "Saving Quick Note…" : "Saving HTML…";
+      } else if (active?.diskError) {
+        text = active.diskError;
+        error = true;
+      } else if (isFileNote(active)) {
+        const folder = folders.get(active.projectId);
+        if (active.dirty && cacheFailure) text = "Unsaved · Use Save to folder or Download HTML";
+        else if (active.dirty && !folder.ready) text = "Browser draft · Reconnect folder to save";
+        else if (active.dirty) text = "Browser draft · Press Save to update the HTML file";
+        else text = "Saved in " + folder.handle.name;
+        error = Boolean(active.dirty && cacheFailure);
+      } else if (cacheFailure) {
+        text = "Browser storage unavailable · Download HTML to keep this note";
+        error = true;
+      } else if (active) {
+        text = pendingCache.has(active.id) ? "Saving browser draft…" : "Quick Note · Press Save to file in a project";
+      }
+      $("status").textContent = text;
+      $("status").title = text;
+      $("status").dataset.error = error;
+      $("status").previousElementSibling.style.visibility = error ? "hidden" : "";
+    }
+
+    function refreshActions() {
+      $("quick-note").disabled = !ready;
+      $("download").disabled = !active;
+      $("copy-note").hidden = !active?.readOnly;
+      $("save-note").hidden = !active || Boolean(active.readOnly);
+      $("save-note").disabled = writing.has(active?.id);
+      setStatus();
+    }
+
+    function makeFolder(id, handle) {
+      return { id, handle, ready: false, expanded: true, entries: new Map() };
+    }
+
+    function showNav(open) {
+      document.body.dataset.nav = open ? "open" : "closed";
+      $("nav-toggle").setAttribute("aria-expanded", String(open));
+      $("nav-toggle").setAttribute("aria-label", open ? "Hide note navigation" : "Show note navigation");
+    }
+
+    function navText(text) {
+      const node = document.createElement("p");
+      node.className = "nav-message";
+      node.textContent = text;
+      return node;
+    }
+
+    function navItems(projectId) {
+      const folder = folders.get(projectId);
+      const items = new Map();
+      for (const [filename, handle] of folder?.entries || []) {
+        items.set(filename, { filename, handle, title: filenameTitle(filename), updated: 0 });
+      }
+      for (const note of notes.values()) {
+        if (note.projectId !== projectId) continue;
+        if (note.filename && folder?.ready && !note.dirty && !items.has(note.filename)) continue;
+        items.set(note.filename || note.id, note);
+      }
+      const term = $("filter").value.trim().toLowerCase();
+      return [...items.values()]
+        .filter((item) => (noteTitle(item) + " " + (item.filename || "")).toLowerCase().includes(term))
+        .sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || b.updated - a.updated || noteTitle(a).localeCompare(noteTitle(b)));
+    }
+
+    function renderNotes(container, projectId) {
+      container.replaceChildren();
+      const items = navItems(projectId);
+      if (!items.length) {
+        container.append(navText($("filter").value.trim() ? "No matching notes." : "No notes yet."));
+      }
+      for (const item of items) {
+        const row = button("", { label: noteTitle(item), className: "note-row", glyph: "note" });
+        const label = document.createElement("span");
+        label.className = "row-title";
+        label.textContent = noteTitle(item);
+        row.append(label);
+        if (item.sample) {
+          const detail = document.createElement("span");
+          detail.className = "row-detail";
+          detail.textContent = "Sample";
+          row.append(detail);
+        }
+        if (item.id === active?.id || (item.filename && item.filename === active?.filename && projectId === active?.projectId))
+          row.setAttribute("aria-current", "page");
+        row.addEventListener("click", () => {
+          if (item.filename && !item.dirty && folders.get(projectId)?.ready) openDisk(projectId, item.filename);
+          else if (item.id) openNote(item);
+        });
+        container.append(row);
+      }
+    }
+
+    function renderNav() {
+      const projects = $("project-list");
+      projects.replaceChildren();
+      const quickFolder = folders.get(quickId);
+      const quickLocation = $("quick-location");
+      quickLocation.replaceChildren();
+      $("quick-refresh").hidden = !quickFolder?.ready;
+      if (quickFolder) {
+        if (quickFolder.ready) {
+          quickLocation.append(navText("Folder · " + quickFolder.handle.name));
+        } else {
+          const reconnect = button("Reconnect folder", { glyph: "connect", className: "note-row" });
+          reconnect.addEventListener("click", () => reconnectFolder(quickFolder));
+          quickLocation.append(reconnect);
+        }
+      }
+      renderNotes($("quick-list"), quickId);
+      $("open-first-folder").hidden = folders.size > Number(Boolean(quickFolder));
+      $("open-project").hidden = !$("open-first-folder").hidden;
+      for (const folder of folders.values()) {
+        if (folder.id === quickId) continue;
+        const row = document.createElement("div");
+        row.className = "folder-row";
+        const toggle = button("", { label: folder.handle.name, className: "folder-toggle" });
+        toggle.setAttribute("aria-expanded", String(folder.expanded));
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = folder.handle.name;
+        toggle.append(icon("chevron", "chevron"), icon("folder"), name);
+        toggle.addEventListener("click", () => {
+          folder.expanded = !folder.expanded;
+          renderNav();
+          projects.querySelectorAll(".folder-toggle")[index].focus();
+        });
+        const index = projects.children.length / 2;
+        const add = button("", { label: "New note in " + folder.handle.name, glyph: "plus", className: "ghost icon-button" });
+        add.addEventListener("click", () => createNote(folder.id));
+        const refresh = button("", { label: folder.ready ? "Refresh " + folder.handle.name : "Reconnect " + folder.handle.name,
+          glyph: folder.ready ? "reload" : "connect", className: "ghost icon-button" });
+        refresh.addEventListener("click", () => reconnectFolder(folder));
+        row.append(toggle, refresh, add);
+        projects.append(row);
+        const contents = document.createElement("div");
+        contents.className = "folder-contents";
+        contents.hidden = !folder.expanded && !$("filter").value.trim();
+        projects.append(contents);
+        renderNotes(contents, folder.id);
+      }
+    }
+
+    function blockData(type, html, x, y, w, h = 118) {
+      return { id: crypto.randomUUID(), type, html, x, y, w, h };
+    }
+
+    function blankBlock() {
+      return blockData("text", "", 0, 0, 470);
+    }
+
+    function parseBody(html) {
+      return new DOMParser().parseFromString(html || "", "text/html").body;
+    }
+
+    function toFragment(html) {
+      return safeContent(parseBody(html));
+    }
+
+    function legacyBoard(html) {
+      const flow = document.createElement("div");
+      flow.append(toFragment(html));
+      const items = [];
+      let start = [flow, 0];
+      let y = 0;
+      const addText = (end) => {
+        const range = document.createRange();
+        range.setStart(...start);
+        range.setEnd(...end);
+        const fragment = range.cloneContents();
+        if (!fragment.textContent.trim()) return;
+        const text = document.createElement("div");
+        text.append(fragment);
+        const lines = Math.ceil(text.textContent.trim().length / 65) + text.querySelectorAll("p, h2, li, br").length;
+        const height = Math.max(118, 63 + lines * 24);
+        items.push(blockData("text", text.innerHTML, 0, y, 560, height));
+        y += height + 24;
+      };
+      for (const figure of flow.querySelectorAll("figure")) {
+        const parent = figure.parentNode;
+        const index = [...parent.childNodes].indexOf(figure);
+        addText([parent, index]);
+        const image = figure.querySelector("img");
+        const width = Math.min(640, image.width || 640);
+        const height = width * (image.height / image.width || .625) + 60;
+        items.push(blockData("image", figure.outerHTML, 0, y, width, height));
+        y += height + 24;
+        start = [parent, index + 1];
+      }
+      addText([flow, flow.childNodes.length]);
+      return { items: items.length ? items : [blankBlock()], links: [] };
+    }
+
+    function readBoard(main) {
+      const plane = main?.querySelector(":scope > .jot-plane");
+      if (!plane) return null;
+      const items = [];
+      const names = new Set();
+      for (const child of plane.querySelectorAll(":scope > [data-kind][id]")) {
+        const { kind } = child.dataset;
+        if (!["image", "text"].includes(kind) || names.has(child.id)) continue;
+        const x = parseFloat(child.style.left);
+        const y = parseFloat(child.style.top);
+        const w = parseFloat(child.style.width);
+        const h = parseFloat(child.style.minHeight);
+        if (![x, y, w, h].every(Number.isFinite) || w < 1 || h < 1) continue;
+        const clean = document.createElement("div");
+        clean.append(safeContent(child, kind === "image"));
+        if (kind === "image" && !clean.querySelector("figure")) continue;
+        names.add(child.id);
+        items.push({ id: child.id, type: kind, html: clean.innerHTML, x, y, w, h });
+      }
+      const links = [...plane.querySelectorAll(":scope > svg > path[data-from][data-to]")]
+        .map(({ dataset }) => ({ from: dataset.from, to: dataset.to }))
+        .filter(({ from, to }) => from !== to && names.has(from) && names.has(to));
+      return { items: items.length ? items : [blankBlock()], links };
+    }
+
+    function snapshotBoard() {
+      return {
+        items: [...blocks.values()].map(({ record, element, content }) => ({
+          ...record, html: record.type === "image" ? content.outerHTML : content.innerHTML,
+          h: element.offsetHeight || record.h
+        })),
+        links: boardLinks.map((link) => ({ ...link }))
+      };
+    }
+
+    function titleFromBoard() {
+      for (const { record, content } of blocks.values()) {
+        if (record.type === "image") continue;
+        const line = content.innerText.trim().split(/\r?\n/, 1)[0].trim();
+        if (line) return line.slice(0, 60).trimEnd();
+      }
+      return "";
+    }
+
+    function updateBoardText() {
+      let count = 0;
+      for (const { record, content } of blocks.values()) {
+        if (record.type !== "text") continue;
+        const words = content.innerText.match(/\S+/g)?.length || 0;
+        content.dataset.empty = String(!words);
+        count += words;
+      }
+      $("word-count").textContent = count + (count === 1 ? " word" : " words");
+    }
+
+    function refreshTitle() {
+      $("crumb-folder").textContent = folderName(active.projectId);
+      $("crumb-note").textContent = noteTitle(active);
+      title.placeholder = active.derivedTitle || "Untitled note";
+      $("sample-tag").hidden = !active.sample;
+    }
+
+    function openNote(note, focusBody = false) {
+      if (active && pendingCache.has(active.id)) flushCache(active);
+      opening++;
+      active = note;
+      notice = null;
+      selection = null;
+      title.value = note.title;
+      title.disabled = Boolean(note.readOnly);
+      showNav(false);
+      renderBoard(note.board || legacyBoard(note.html));
+      refreshTitle();
+      updateBoardText();
+      updateFormatTools();
+      renderNav();
+      refreshActions();
+      if (db) put("settings", note.id, "active").catch(() => {});
+      if (focusBody) focusText();
+    }
+
+    function createNote(projectId, values = {}) {
+      const note = newNote(projectId, values);
+      notes.set(note.id, note);
+      const folder = folders.get(projectId);
+      if (folder) folder.expanded = true;
+      $("filter").value = "";
+      openNote(note, true);
+      flushCache(note);
+    }
+
+    function updateNote(immediate = false) {
+      if (!active || active.readOnly) return;
+      active.title = title.value;
+      active.derivedTitle = active.title ? "" : titleFromBoard();
+      active.board = snapshotBoard();
+      active.html = "";
+      active.updated = Date.now();
+      active.dirty = true;
+      notice = null;
+      refreshTitle();
+      updateBoardText();
+      renderNav();
+      drawConnections();
+      if (immediate === true) flushCache(active);
+      else bufferCache(active);
+      setStatus();
+    }
+
+    function positionBlock(block) {
+      const { x, y, w } = block.record;
+      Object.assign(block.element.style, { left: x + "px", top: y + "px", width: w + "px" });
+    }
+
+    function addBoardBlock(record) {
+      const element = document.createElement("section");
+      const image = record.type === "image";
+      element.className = "board-item " + (image ? "image-item" : "text-item");
+      element.dataset.block = record.id;
+      const bar = document.createElement("div");
+      bar.className = "block-bar";
+      const label = image ? "Screenshot" : "Text";
+      const grip = button(label, { label: "Move " + label.toLowerCase(), glyph: "grip", className: "ghost block-grip" });
+      bar.append(grip);
+      element.append(bar);
+      let content;
+      if (image) {
+        content = toFragment(record.html).querySelector("figure");
+        if (!content) return null;
+        element.append(content);
+        const bitmap = content.querySelector("img");
+        const marks = content.querySelector("svg.marks");
+        const sizeOverlay = () => {
+          if (marks.getAttribute("viewBox") === "0 0 0 0" && bitmap.naturalWidth && bitmap.naturalHeight) {
+            marks.setAttribute("viewBox", "0 0 " + bitmap.naturalWidth + " " + bitmap.naturalHeight);
+          }
+        };
+        if (bitmap.complete) sizeOverlay();
+        else bitmap.addEventListener("load", sizeOverlay, { once: true });
+        if (!active.readOnly) {
+          const annotate = button("Annotate", { label: "Annotate screenshot", glyph: "pen", className: "ghost" });
+          annotate.style.cssText = "padding: 2px 6px; font-size: 11px; color: var(--accent-dark)";
+          annotate.addEventListener("click", () => openAnnotation(content));
+          bar.append(annotate);
+        }
+      } else {
+        content = document.createElement("div");
+        content.className = "block-text";
+        content.contentEditable = String(!active.readOnly);
+        content.setAttribute("role", "textbox");
+        content.setAttribute("aria-label", "Note body");
+        content.setAttribute("aria-multiline", "true");
+        content.setAttribute("aria-placeholder", "Start writing, or paste a screenshot…");
+        content.append(safeContent(parseBody(record.html), false));
+        element.append(content);
+      }
+      if (!active.readOnly) {
+        const remove = button("", { label: "Remove " + label.toLowerCase() + (image ? "" : " block"), glyph: "close", className: "ghost icon-button" });
+        remove.addEventListener("click", () => removeBoardBlock(record.id));
+        bar.append(remove);
+        const resize = button("", { label: "Resize " + label.toLowerCase(), glyph: "resize", className: "resize-grip" });
+        element.append(resize);
+      } else grip.disabled = true;
+      const block = { element, content, record: { ...record } };
+      blocks.set(record.id, block);
+      editor.append(element);
+      positionBlock(block);
+      boardObserver.observe(element);
+      return block;
+    }
+
+    function selectBlock(id) {
+      if (id !== selectedBlock) selection = null;
+      if (blocks.has(selectedBlock)) delete blocks.get(selectedBlock).element.dataset.selected;
+      selectedBlock = id;
+      if (blocks.has(id)) blocks.get(id).element.dataset.selected = "true";
+      updateFormatTools();
+    }
+
+    function removeBoardBlock(id) {
+      const block = blocks.get(id);
+      boardObserver.unobserve(block.element);
+      block.element.remove();
+      blocks.delete(id);
+      boardLinks = boardLinks.filter(({ from, to }) => from !== id && to !== id);
+      if (linkStart === id) setConnectMode(false);
+      if (selectedBlock === id) selectBlock(null);
+      updateNote(true);
+      viewport.focus({ preventScroll: true });
+    }
+
+    function renderBoard(board) {
+      boardObserver.disconnect();
+      blocks.clear();
+      editor.replaceChildren();
+      linkLayer = svgElement("svg", { class: "connections", "aria-hidden": "true" });
+      editor.append(linkLayer);
+      selectedBlock = null;
+      boardLinks = board.links.map((link) => ({ ...link }));
+      for (const item of board.items) addBoardBlock(item);
+      setConnectMode(false);
+      drawConnections();
+      fitBoard();
+    }
+
+    function centerPoint() {
+      return screenToBoard(viewport.clientWidth / 2, viewport.clientHeight / 2);
+    }
+
+    function screenToBoard(x, y) {
+      return { x: (x - camera.x) / camera.zoom, y: (y - camera.y) / camera.zoom };
+    }
+
+    function pointerOnBoard(event) {
+      const rect = viewport.getBoundingClientRect();
+      return screenToBoard(event.clientX - rect.left, event.clientY - rect.top);
+    }
+
+    function showCamera() {
+      editor.style.transform = "translate(" + camera.x + "px, " + camera.y + "px) scale(" + camera.zoom + ")";
+      const grid = 22 * camera.zoom;
+      viewport.style.backgroundSize = grid + "px " + grid + "px";
+      viewport.style.backgroundPosition = (camera.x % grid) + "px " + (camera.y % grid) + "px";
+      $("zoom-value").value = Math.round(camera.zoom * 100) + "%";
+    }
+
+    function fitBoard() {
+      const toolbarBottom = $("board-toolbar").getBoundingClientRect().bottom - viewport.getBoundingClientRect().top + 22;
+      const width = viewport.clientWidth;
+      const height = viewport.clientHeight;
+      if (!blocks.size) {
+        camera = { x: width / 2, y: height / 2, zoom: 1 };
+      } else {
+        const bounds = boardBounds([...blocks.values()].map(({ record, element }) => ({ ...record, h: element.offsetHeight })));
+        const zoom = Math.min(1, (width - 72) / bounds.w, (height - toolbarBottom - 50) / bounds.h);
+        const scale = Math.max(.02, zoom);
+        camera = {
+          x: (width - bounds.w * scale) / 2 - bounds.x * scale,
+          y: toolbarBottom + (height - toolbarBottom - 50 - bounds.h * scale) / 2 - bounds.y * scale,
+          zoom: scale
+        };
+      }
+      showCamera();
+    }
+
+    function zoomAt(factor, x = viewport.clientWidth / 2, y = viewport.clientHeight / 2) {
+      const point = screenToBoard(x, y);
+      const zoom = Math.max(.02, Math.min(5, camera.zoom * factor));
+      camera = { x: x - point.x * zoom, y: y - point.y * zoom, zoom };
+      showCamera();
+    }
+
+    function boardBounds(items) {
+      if (!items.length) return { x: 0, y: 0, w: 1, h: 1 };
+      let x = Infinity;
+      let y = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const item of items) {
+        x = Math.min(x, item.x);
+        y = Math.min(y, item.y);
+        right = Math.max(right, item.x + item.w);
+        bottom = Math.max(bottom, item.y + item.h);
+      }
+      return { x, y, w: right - x, h: bottom - y };
+    }
+
+    function addTextAt(point, atCenter = false) {
+      if (!active || active.readOnly) return;
+      const width = Math.min(360, Math.max(175, (viewport.clientWidth - 80) / camera.zoom));
+      const x = point.x - (atCenter ? width / 2 : 0);
+      const y = point.y - (atCenter ? 50 : 0);
+      const block = addBoardBlock(blockData("text", "", x, y, width));
+      selectBlock(block.record.id);
+      block.content.focus({ preventScroll: true });
+      updateNote();
+    }
+
+    function focusText() {
+      const block = [...blocks.values()].find(({ record }) => record.type === "text");
+      if (!block) {
+        addTextAt(centerPoint(), true);
+        return;
+      }
+      selectBlock(block.record.id);
+      block.content.focus({ preventScroll: true });
+    }
+
+    function setConnectMode(enabled) {
+      connecting = enabled;
+      linkStart = null;
+      viewport.dataset.connecting = String(enabled);
+      $("connect-blocks").setAttribute("aria-pressed", String(enabled));
+      for (const { element } of blocks.values()) delete element.dataset.linkStart;
+      $("board-tip").textContent = enabled ? "Click the first block, then the second. Click an arrow to remove it." :
+        "Drag the background to pan · Double-click to add text";
+    }
+
+    function connectBlock(id) {
+      if (linkStart && linkStart !== id) {
+        if (!boardLinks.some(({ from, to }) => from === linkStart && to === id)) {
+          boardLinks.push({ from: linkStart, to: id });
+        }
+        setConnectMode(false);
+        updateNote(true);
+      } else {
+        linkStart = id;
+        blocks.get(id).element.dataset.linkStart = "true";
+        $("board-tip").textContent = "Click the block to connect to";
+      }
+    }
+
+    function connectionPath(from, to) {
+      const a = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
+      const b = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      if (!dx && !dy) return "";
+      const edgeRatio = ({ w, h }) => Math.min(w / Math.max(1, Math.abs(dx)), h / Math.max(1, Math.abs(dy))) / 2;
+      const aRatio = edgeRatio(from);
+      const bRatio = edgeRatio(to);
+      const start = { x: a.x + dx * aRatio, y: a.y + dy * aRatio };
+      const end = { x: b.x - dx * bRatio, y: b.y - dy * bRatio };
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      if (aRatio + bRatio >= 1 || length < 8) return "";
+      const angle = Math.atan2(dy, dx);
+      const point = (offset) => (end.x - 11 * Math.cos(angle + offset)) + " " + (end.y - 11 * Math.sin(angle + offset));
+      return "M" + start.x + " " + start.y + " L" + end.x + " " + end.y + " M" + point(.52) + " L" + end.x + " " + end.y + " L" + point(-.52);
+    }
+
+    function renderConnections(layer, items, links) {
+      const paths = [];
+      for (const { from, to } of links) {
+        if (!items.has(from) || !items.has(to)) continue;
+        const d = connectionPath(items.get(from), items.get(to));
+        paths.push(svgElement("path", { d, "data-from": from, "data-to": to }));
+      }
+      layer.replaceChildren(...paths);
+    }
+
+    function drawConnections() {
+      if (!linkLayer) return;
+      const dimensions = new Map([...blocks].map(([id, { element, record }]) => [id, { ...record, h: element.offsetHeight }]));
+      renderConnections(linkLayer, dimensions, boardLinks);
+    }
+
+    function fileStamp(file) {
+      return file.lastModified + "-" + file.size;
+    }
+
+    async function scanFolder(folder) {
+      const entries = new Map();
+      for await (const handle of folder.handle.values()) {
+        if (handle.kind === "file" && /\.html?$/i.test(handle.name)) entries.set(handle.name, handle);
+      }
+      folder.entries = entries;
+      folder.ready = true;
+      renderNav();
+      refreshActions();
+    }
+
+    async function restoreFolder(folder) {
+      try {
+        if (await folder.handle.queryPermission({ mode: "readwrite" }) === "granted") await scanFolder(folder);
+      } catch {
+        folder.ready = false;
+      }
+    }
+
+    async function reconnectFolder(folder) {
+      try {
+        const permission = await folder.handle.requestPermission({ mode: "readwrite" });
+        if (permission !== "granted") {
+          message("Folder access was declined. Your drafts are still in this browser.", true);
+          return;
+        }
+        notice = null;
+        await scanFolder(folder);
+      } catch (error) {
+        folder.ready = false;
+        renderNav();
+        message("Could not open " + folder.handle.name + ". " + error.message, true);
+      }
+    }
+
+    async function connectFolder(id) {
+      if (!ready) return;
+      if (!window.showDirectoryPicker) {
+        message("Open Jot in Chrome to connect Finder folders. Download HTML works here.", true);
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: "readwrite", id: "jot-projects" });
+        for (const existing of folders.values()) {
+          if (await handle.isSameEntry(existing.handle)) {
+            if (existing.id === quickId) {
+              message("That folder is already shown under Quick Notes.", true);
+              return;
+            }
+            existing.expanded = true;
+            await scanFolder(existing);
+            message("Folder opened · " + existing.handle.name);
+            return;
+          }
+        }
+        const folder = makeFolder(id, handle);
+        folders.set(id, folder);
+        try {
+          await put("folders", { id, handle });
+        } catch {
+          message("Folder opened for this session. Browser storage could not remember it.", true);
+        }
+        await scanFolder(folder);
+        if (!notice?.isError) message("Folder opened · " + handle.name);
+      } catch (error) {
+        if (error.name !== "AbortError") message("Could not open the folder. " + error.message, true);
+      }
+    }
+
+    async function openDisk(projectId, filename) {
+      const turn = ++opening;
+      const folder = folders.get(projectId);
+      try {
+        const handle = await folder.handle.getFileHandle(filename);
+        const file = await handle.getFile();
+        const source = await file.text();
+        if (turn !== opening) return;
+        const parsed = new DOMParser().parseFromString(source, "text/html");
+        const cached = [...notes.values()].find((item) => item.projectId === projectId && item.filename === filename);
+        if (cached?.dirty) {
+          openNote(cached);
+          return;
+        }
+        const authoredHere = parsed.head.querySelector('meta[name="generator"][content="Jot"]');
+        const contents = authoredHere ? parsed.body.querySelector("main") || parsed.body : parsed.body;
+        const safeBody = document.createElement("div");
+        safeBody.append(safeContent(contents, true));
+        const board = authoredHere ? readBoard(contents) : null;
+        const values = {
+          filename, title: parsed.title.trim().slice(0, 160) || filenameTitle(filename), derivedTitle: "",
+          html: board ? "" : safeBody.innerHTML, board, dirty: false, diskError: "", readOnly: !authoredHere,
+          updated: file.lastModified || Date.now(), diskStamp: fileStamp(file)
+        };
+        const note = cached ? Object.assign(cached, values) : newNote(projectId, values);
+        notes.set(note.id, note);
+        openNote(note);
+        flushCache(note);
+      } catch (error) {
+        if (turn !== opening) return;
+        message("Could not open " + filename + ". " + error.message, true);
+      }
+    }
+
+    async function reserveFile(folder, note) {
+      const base = noteFilename(note);
+      let candidate = base;
+      let serial = 1;
+      while (true) {
+        try {
+          await folder.handle.getFileHandle(candidate);
+        } catch (error) {
+          if (error.name === "NotFoundError") {
+            return folder.handle.getFileHandle(candidate, { create: true });
+          }
+          if (error.name !== "TypeMismatchError") throw error;
+        }
+        serial += 1;
+        candidate = base.slice(0, -5) + " (" + serial + ").html";
+      }
+    }
+
+    async function writeNote(folder, note, snapshot, existing = false) {
+      const handle = existing ? await folder.handle.getFileHandle(note.filename) : await reserveFile(folder, snapshot);
+      let original;
+      let committed = false;
+      try {
+        original = await handle.getFile();
+        if (existing && fileStamp(original) !== note.diskStamp) {
+          throw new Error("The file changed in Finder. Download this draft to keep a separate copy.");
+        }
+        const writer = await handle.createWritable();
+        try {
+          await writer.write(exportHtml(snapshot));
+          await writer.close();
+          committed = true;
+        } catch (error) {
+          await writer.abort().catch(() => {});
+          throw error;
+        }
+        const saved = await handle.getFile();
+        folder.entries.set(handle.name, handle);
+        return { filename: handle.name, diskStamp: fileStamp(saved) };
+      } catch (error) {
+        if (!existing && original?.size === 0 && !committed) {
+          try {
+            const current = await handle.getFile();
+            if (fileStamp(current) === fileStamp(original)) await folder.handle.removeEntry(handle.name);
+          } catch {
+            // The folder may have been disconnected during the write.
+          }
+        }
+        throw error;
+      }
+    }
+
+    async function removeFormerQuickFile(folder, filename, stamp) {
+      if (!folder || !filename) return;
+      try {
+        const handle = await folder.handle.getFileHandle(filename);
+        const file = await handle.getFile();
+        if (fileStamp(file) !== stamp) return "The former Quick Notes file changed in Finder and is still there.";
+        await folder.handle.removeEntry(filename);
+        folder.entries.delete(filename);
+      } catch (error) {
+        if (error.name === "NotFoundError") folder.entries.delete(filename);
+        else return "The former Quick Notes file is still in its original folder.";
+      }
+    }
+
+    async function chooseDestination() {
+      if (!window.showDirectoryPicker) throw new Error("Open Jot in Chrome to save to a project folder.");
+      const handle = await window.showDirectoryPicker({ mode: "readwrite", id: "jot-projects" });
+      for (const folder of folders.values()) {
+        if (!(await handle.isSameEntry(folder.handle))) continue;
+        if (folder.id === quickId) throw new Error("Choose a project folder outside the former Quick Notes folder.");
+        return folder;
+      }
+      return makeFolder(crypto.randomUUID(), handle);
+    }
+
+    function saveSnapshot(note) {
+      return { title: note.title, derivedTitle: note.derivedTitle, html: note.html, board: note.board };
+    }
+
+    async function saveDisk(note) {
+      if (!note || note.readOnly || writing.has(note.id)) return;
+      const isQuick = note.projectId === quickId;
+      let folder = folders.get(note.projectId);
+      writing.add(note.id);
+      if (note === active) notice = null;
+      refreshActions();
+      try {
+        if (isQuick) {
+          folder = await chooseDestination();
+        } else if (!folder.ready) {
+          await reconnectFolder(folder);
+          if (!folder.ready) return;
+        }
+        const write = async () => {
+          const snapshot = saveSnapshot(note);
+          const was = { folder: folders.get(note.projectId), filename: note.filename, stamp: note.diskStamp };
+          const saved = await writeNote(folder, note, snapshot, !isQuick && Boolean(note.filename));
+          note.dirty = note.title !== snapshot.title || note.html !== snapshot.html || note.board !== snapshot.board;
+          folder.expanded = true;
+          if (!folders.has(folder.id)) {
+            folders.set(folder.id, folder);
+            put("folders", { id: folder.id, handle: folder.handle }).catch(() => {
+              cacheFailure = true;
+              setStatus();
+            });
+          }
+          Object.assign(note, saved, { projectId: folder.id, sample: false, diskError: "" });
+          if (isQuick) {
+            flushCache(note);
+            const warning = await removeFormerQuickFile(was.folder, was.filename, was.stamp);
+            if (warning && note === active) message("Saved in " + folder.handle.name + ". " + warning, true);
+          }
+          try {
+            await scanFolder(folder);
+          } catch {
+            folder.ready = false;
+          }
+        };
+        if (navigator.locks) await navigator.locks.request("jot-file-save", write);
+        else await write();
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        if (error.name === "NotFoundError" && !isQuick) note.diskError = "The original file is missing. Download this draft to keep a copy.";
+        else note.diskError = error.message || "Folder save failed. Download HTML to keep a copy.";
+      } finally {
+        writing.delete(note.id);
+        flushCache(note);
+        if (active === note) refreshTitle();
+        renderNav();
+        refreshActions();
+      }
+    }
+
+    function svgElement(tag, attributes = {}) {
+      const node = document.createElementNS(svgNS, tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      return node;
+    }
+
+    function imageFigure({ src, alt = "Screenshot", width, height, marks }) {
+      const figure = document.createElement("figure");
+      const layer = document.createElement("div");
+      layer.className = "image-stack";
+      const image = document.createElement("img");
+      image.src = src;
+      image.alt = alt;
+      if (width > 0) image.width = width;
+      if (height > 0) image.height = height;
+      const overlay = marks || svgElement("svg", { viewBox: "0 0 " + width + " " + height, "aria-hidden": "true" });
+      overlay.setAttribute("class", "marks");
+      layer.append(image, overlay);
+      figure.append(layer);
+      return figure;
+    }
+
+    function safeMarks(input, width, height) {
+      const result = svgElement("svg", { viewBox: "0 0 " + width + " " + height, "aria-hidden": "true" });
+      if (!input) return result;
+      for (const item of input.children) {
+        if (item.localName !== "g") continue;
+        const stroke = item.getAttribute("stroke");
+        const size = Number(item.getAttribute("stroke-width"));
+        if (!/^#[a-f\d]{6}$/i.test(stroke) || !Number.isFinite(size) || size <= 0 || size > Math.max(width, height)) continue;
+        const group = svgElement("g", { stroke, "stroke-width": size, "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none" });
+        for (const shape of item.children) {
+          if (shape.localName === "path") {
+            const path = shape.getAttribute("d");
+            if (path && /^[ML0-9.,\s-]+$/i.test(path)) group.append(svgElement("path", { d: path }));
+          } else if (shape.localName === "rect") {
+            const geometry = Object.fromEntries(["x", "y", "width", "height"].map((key) => [key, Number(shape.getAttribute(key))]));
+            if (Object.values(geometry).every(Number.isFinite)) group.append(svgElement("rect", geometry));
+          }
+        }
+        if (group.childElementCount) result.append(group);
+      }
+      return result;
+    }
+
+    function safeImage(image, overlay) {
+      const src = image?.getAttribute("src") || "";
+      if (!embeddedImage.test(src)) return null;
+      const bounds = overlay?.getAttribute("viewBox")?.trim().split(/[,\s]+/).map(Number);
+      const naturalWidth = Math.round(bounds?.[2] || Number(image.getAttribute("width")));
+      const naturalHeight = Math.round(bounds?.[3] || Number(image.getAttribute("height")));
+      const width = naturalWidth > 0 && naturalWidth <= 65535 ? naturalWidth : 0;
+      const height = naturalHeight > 0 && naturalHeight <= 65535 ? naturalHeight : 0;
+      return imageFigure({ src, alt: image.alt.slice(0, 200), width, height, marks: safeMarks(overlay, width, height) });
+    }
+
+    function safeContent(source, keepFigures = true) {
+      const result = document.createDocumentFragment();
+      const skip = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "TEMPLATE", "SVG", "NOSCRIPT"]);
+      function copy(node, target) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          target.append(document.createTextNode(node.textContent));
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = node.tagName.toUpperCase();
+        if (skip.has(tag) || node.classList.contains("image-actions")) return;
+        if (tag === "FIGURE" || tag === "IMG") {
+          const image = tag === "IMG" ? node : node.querySelector("img");
+          const figure = keepFigures && safeImage(image, node.querySelector("svg.marks"));
+          if (figure) target.append(figure);
+          return;
+        }
+        const element = textTags.has(tag) ? document.createElement(tag === "H1" ? "h2" : tag.toLowerCase()) : null;
+        if (element && tag === "A") {
+          const href = node.getAttribute("href") || "";
+          if (/^(https?:\/\/|mailto:)/i.test(href)) {
+            element.href = href;
+            element.target = "_blank";
+            element.rel = "noopener noreferrer";
+          }
+        }
+        if (element && tag === "SPAN") {
+          for (const style of ["fontWeight", "fontStyle", "textDecorationLine"]) {
+            const value = node.style[style];
+            if (["bold", "700", "italic", "underline", "line-through"].includes(value)) element.style[style] = value;
+          }
+        }
+        for (const child of node.childNodes) copy(child, element || target);
+        if (element) target.append(element);
+      }
+      for (const child of source.childNodes) copy(child, result);
+      return result;
+    }
+
+    function exportHtml(note) {
+      const heading = document.createElement("h1");
+      heading.textContent = noteTitle(note);
+      const name = document.createElement("title");
+      name.textContent = heading.textContent;
+      const board = note.board || legacyBoard(note.html);
+      const bounds = boardBounds(board.items);
+      const main = document.createElement("main");
+      main.dataset.jotBoard = "";
+      main.style.width = Math.ceil(bounds.w + 72) + "px";
+      main.style.height = Math.ceil(bounds.h + 72) + "px";
+      const plane = document.createElement("div");
+      plane.className = "jot-plane";
+      plane.style.transform = "translate(" + (36 - bounds.x) + "px, " + (36 - bounds.y) + "px)";
+      const lines = svgElement("svg", { class: "connections", "aria-hidden": "true" });
+      renderConnections(lines, new Map(board.items.map((item) => [item.id, item])), board.links);
+      plane.append(lines);
+      for (const item of board.items) {
+        const part = document.createElement("section");
+        part.id = item.id;
+        part.dataset.kind = item.type;
+        Object.assign(part.style, { left: item.x + "px", top: item.y + "px", width: item.w + "px", minHeight: item.h + "px" });
+        part.append(safeContent(parseBody(item.html), item.type === "image"));
+        plane.append(part);
+      }
+      main.append(plane);
+      return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<meta name="generator" content="Jot"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">' +
+        name.outerHTML + '<style>' +
+        '*{box-sizing:border-box}body{margin:0;font:15px/1.62 system-ui,sans-serif;color:#292737;background:#f5f4f1}h1{font-size:23px;margin:12px 24px}main{overflow:hidden;position:relative;background-image:radial-gradient(circle,#ccc7d2 1px,transparent 1.15px);background-size:22px 22px;min-width:100%;min-height:calc(100vh - 60px)}.jot-plane{position:absolute;inset:0}.connections{position:absolute;width:1px;height:1px;overflow:visible}.connections path{stroke:#8c79c7;stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}' +
+        'section{position:absolute;background:white;border:1px solid #e1dce8;border-radius:10px;overflow:hidden;overflow-wrap:anywhere}section[data-kind=text]{padding:16px}section[data-kind=image]{display:grid;align-content:center}section p,section ul,section ol{margin:0 0 9px}section p:last-child{margin-bottom:0}section pre{white-space:pre-wrap}a{color:#5142c5}' +
+        'figure{margin:0;width:100%}.image-stack{position:relative;width:100%}.image-stack img{display:block;width:100%;height:auto}.marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
+        '</style></head><body>' + heading.outerHTML + main.outerHTML + '</body></html>\n';
+    }
+
+    function downloadNote() {
+      if (!active) return;
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(new Blob([exportHtml(active)], { type: "text/html" }));
+      link.href = url;
+      link.download = noteFilename(active);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      message("Downloaded an HTML copy of " + noteTitle(active));
+    }
+
+    function textTarget() {
+      const block = blocks.get(selectedBlock);
+      return block?.record.type === "text" ? block.content : null;
+    }
+
+    function currentRange() {
+      const target = textTarget();
+      const selected = window.getSelection();
+      if (target && selected.rangeCount && target.contains(selected.anchorNode) && target.contains(selected.focusNode))
+        return selected.getRangeAt(0).cloneRange();
+      return null;
+    }
+
+    function restoreRange(range = selection) {
+      const target = textTarget();
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      const current = window.getSelection();
+      if (range && target.contains(range.startContainer) && target.contains(range.endContainer)) {
+        current.removeAllRanges();
+        current.addRange(range);
+      } else {
+        const end = document.createRange();
+        end.selectNodeContents(target);
+        end.collapse(false);
+        current.removeAllRanges();
+        current.addRange(end);
+      }
+    }
+
+    function updateFormatTools() {
+      const inside = currentRange();
+      const locked = !active || Boolean(active.readOnly);
+      $("add-text").disabled = locked;
+      $("connect-blocks").disabled = locked;
+      for (const tool of editableTools) {
+        const command = tool.dataset.command;
+        tool.disabled = locked || Boolean(command && !textTarget());
+        if (command) {
+          const selected = command === "formatBlock" ?
+            document.queryCommandValue(command).toLowerCase() === "h2" : document.queryCommandState(command);
+          tool.setAttribute("aria-pressed", String(Boolean(inside && selected)));
+        }
+      }
+    }
+
+    function command(commandName) {
+      restoreRange();
+      const value = commandName === "formatBlock" ? (document.queryCommandValue(commandName).toLowerCase() === "h2" ? "div" : "h2") : null;
+      document.execCommand(commandName, false, value);
+      updateNote();
+      updateFormatTools();
+    }
+
+    function readImageFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!imageMime.test(file.type)) {
+          reject(new Error("Use a PNG, JPEG, WebP or GIF screenshot."));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read " + file.name + "."));
+        reader.onload = () => {
+          const image = new Image();
+          image.onload = () => resolve(imageFigure({
+            src: reader.result, alt: file.name || "Screenshot",
+            width: image.naturalWidth, height: image.naturalHeight
+          }));
+          image.onerror = () => reject(new Error("Could not open " + file.name + " as an image."));
+          image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function placeImages(figures, point) {
+      const center = centerPoint();
+      const block = blocks.get(selectedBlock);
+      let y = point?.y ?? (block ? block.record.y + block.element.offsetHeight + 30 : center.y - 120);
+      let fit = false;
+      for (const figure of figures) {
+        const image = figure.querySelector("img");
+        const width = Math.min(image.width || 480, Math.max(220, Math.min(570, (viewport.clientWidth - 80) / camera.zoom)));
+        const x = point?.x ?? (block ? block.record.x : center.x - width / 2);
+        const ratio = image.height / image.width || .625;
+        const item = addBoardBlock(blockData("image", figure.outerHTML, x, y, width, width * ratio + 31));
+        if (!item) continue;
+        selectBlock(item.record.id);
+        y += item.record.h + 26;
+        fit ||= !point && (y * camera.zoom + camera.y > viewport.clientHeight - 36);
+      }
+      updateNote(true);
+      if (fit) fitBoard();
+    }
+
+    async function insertImages(files, point) {
+      if (!active || active.readOnly || !files.length) return;
+      const note = active;
+      const results = await Promise.allSettled(Array.from(files, readImageFile));
+      if (note !== active) {
+        message("The note changed before the screenshots were ready. Paste them again in the intended note.", true);
+        return;
+      }
+      const figures = results.filter((result) => result.status === "fulfilled").map(({ value }) => value);
+      if (figures.length) placeImages(figures, point);
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) message(failure.reason.message, true);
+    }
+
+    function markGroup(color, width) {
+      return svgElement("g", { stroke: color, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none" });
+    }
+
+    function sampleNote() {
+      const marks = svgElement("svg", { viewBox: "0 0 900 544", "aria-hidden": "true" });
+      const outline = markGroup("#e04550", 4);
+      outline.append(svgElement("rect", { x: 288, y: 305, width: 399, height: 54, rx: 5 }));
+      const arrow = markGroup("#6253d9", 5);
+      arrow.append(svgElement("path", { d: "M775 263 L705 321 M710 303 L705 321 L725 320" }));
+      marks.append(outline, arrow);
+      const screenshot = imageFigure({
+        src: "data:image/jpeg;base64," + $("sample-image").textContent.trim(),
+        alt: "Example billing form showing a failed request and an incomplete billing email",
+        width: 900, height: 544, marks
+      });
+      const brief = blockData("text", "<h2>Billing form follow-up</h2><p>Check whether an incomplete billing email is caught before the form is submitted.</p>", 0, 0, 350, 155);
+      const next = blockData("text", "<h3>Next steps</h3><ul><li>Reproduce with a valid billing address.</li><li>Check the error shown for an incomplete email.</li></ul>", 36, 235, 332, 146);
+      const image = blockData("image", screenshot.outerHTML, 410, 22, 590, 389);
+      return newNote(quickId, {
+        id: sampleId, sample: true, dirty: false, title: "Billing form follow-up",
+        board: { items: [brief, next, image], links: [{ from: brief.id, to: next.id }] }
+      });
+    }
+
+    function openAnnotation(figure) {
+      const layer = figure.querySelector(".image-stack").cloneNode(true);
+      const overlay = layer.querySelector(".marks");
+      const image = layer.querySelector("img");
+      const [, , width, height] = overlay.getAttribute("viewBox").split(" ").map(Number);
+      if (!(width > 0 && height > 0)) {
+        message("Wait for the screenshot to load, then try Annotate again.");
+        return;
+      }
+      image.width = width;
+      image.height = height;
+      $("mark-preview").replaceChildren(layer);
+      annotation = { target: figure, svg: overlay, width, height, tool: "arrow", color: palette.get("Violet"),
+        undo: [], selected: null, stroke: null };
+      overlay.addEventListener("pointerdown", startMark);
+      overlay.addEventListener("pointermove", moveMark);
+      overlay.addEventListener("pointerup", endMark);
+      overlay.addEventListener("pointercancel", cancelStroke);
+      refreshAnnotation();
+      $("annotation").showModal();
+    }
+
+    function refreshAnnotation() {
+      $("mark-preview").dataset.tool = annotation.tool;
+      for (const tool of document.querySelectorAll("[data-tool]")) {
+        tool.setAttribute("aria-pressed", String(tool.dataset.tool === annotation.tool));
+      }
+      for (const color of $("colors").children) {
+        color.setAttribute("aria-pressed", String(color.dataset.color === annotation.color));
+      }
+      for (const mark of annotation.svg.children) mark.toggleAttribute("data-selected", mark === annotation.selected);
+      $("undo-mark").disabled = !annotation.undo.length;
+      $("remove-mark").disabled = !annotation.selected;
+    }
+
+    function markSnapshot() {
+      const clone = annotation.svg.cloneNode(true);
+      clone.querySelector("[data-selected]")?.removeAttribute("data-selected");
+      annotation.undo.push(clone.innerHTML);
+    }
+
+    function markPoint(event) {
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(annotation.svg.getScreenCTM().inverse());
+      return {
+        x: Math.round(Math.max(0, Math.min(point.x, annotation.width))),
+        y: Math.round(Math.max(0, Math.min(point.y, annotation.height)))
+      };
+    }
+
+    function startMark(event) {
+      if (event.button !== 0 || annotation.stroke) return;
+      event.preventDefault();
+      if (annotation.tool === "select") {
+        annotation.selected = event.target.closest("g");
+        if (annotation.selected) annotation.color = annotation.selected.getAttribute("stroke");
+        refreshAnnotation();
+        return;
+      }
+      annotation.selected = null;
+      const start = markPoint(event);
+      const size = Math.max(annotation.width, annotation.height) / 170;
+      const group = markGroup(annotation.color, size);
+      const shape = svgElement(annotation.tool === "box" ? "rect" : "path");
+      markSnapshot();
+      group.append(shape);
+      annotation.svg.append(group);
+      annotation.stroke = { pointer: event.pointerId, group, shape, points: [start], size, extent: 0 };
+      annotation.svg.setPointerCapture(event.pointerId);
+      moveMark(event);
+    }
+
+    function moveMark(event) {
+      const stroke = annotation.stroke;
+      if (!stroke || stroke.pointer !== event.pointerId) return;
+      const point = markPoint(event);
+      const [start] = stroke.points;
+      const dx = point.x - start.x;
+      const dy = point.y - start.y;
+      const distance = Math.hypot(dx, dy);
+      stroke.extent = Math.max(stroke.extent, distance);
+      if (annotation.tool === "box") {
+        stroke.shape.setAttribute("x", Math.min(start.x, point.x));
+        stroke.shape.setAttribute("y", Math.min(start.y, point.y));
+        stroke.shape.setAttribute("width", Math.abs(dx));
+        stroke.shape.setAttribute("height", Math.abs(dy));
+      } else if (annotation.tool === "arrow" && distance > 0) {
+        const head = Math.min(distance * .6, stroke.size * 5);
+        const angle = Math.atan2(dy, dx);
+        const tip = (offset) => {
+          const x = point.x - head * Math.cos(angle + offset);
+          const y = point.y - head * Math.sin(angle + offset);
+          return Math.round(x) + " " + Math.round(y);
+        };
+        stroke.shape.setAttribute("d", "M" + start.x + " " + start.y + " L" + point.x + " " + point.y +
+          " M" + tip(.52) + " L" + point.x + " " + point.y + " L" + tip(-.52));
+      } else if (annotation.tool === "pen") {
+        const previous = stroke.points.at(-1);
+        if (Math.hypot(point.x - previous.x, point.y - previous.y) > 0) stroke.points.push(point);
+        stroke.shape.setAttribute("d", "M" + stroke.points.map(({ x, y }) => x + " " + y).join(" L"));
+      }
+    }
+
+    function cancelStroke(event) {
+      const stroke = annotation?.stroke;
+      if (!stroke || stroke.pointer !== event.pointerId) return;
+      stroke.group.remove();
+      annotation.undo.pop();
+      annotation.stroke = null;
+      refreshAnnotation();
+    }
+
+    function endMark(event) {
+      const stroke = annotation.stroke;
+      if (!stroke || stroke.pointer !== event.pointerId) return;
+      moveMark(event);
+      if (stroke.extent < 2) {
+        cancelStroke(event);
+        return;
+      }
+      annotation.stroke = null;
+      refreshAnnotation();
+    }
+
+    function undoMark() {
+      if (!annotation?.undo.length || annotation.stroke) return;
+      annotation.selected = null;
+      annotation.svg.innerHTML = annotation.undo.pop();
+      refreshAnnotation();
+    }
+
+    function removeMark() {
+      if (!annotation?.selected) return;
+      markSnapshot();
+      annotation.selected.remove();
+      annotation.selected = null;
+      refreshAnnotation();
+    }
+
+    function applyMarks() {
+      if (!annotation || annotation.stroke) return;
+      const target = annotation.target;
+      const replacement = safeMarks(annotation.svg, annotation.width, annotation.height);
+      replacement.setAttribute("class", "marks");
+      target.querySelector(".marks").replaceWith(replacement);
+      $("annotation").close();
+      updateNote(true);
+      target.closest(".board-item").querySelector('[aria-label="Annotate screenshot"]')?.focus();
+    }
+
+    function handlePaste(event) {
+      if (!active || active.readOnly || (event.target !== document.body && !viewport.contains(event.target))) return;
+      const clipboard = event.clipboardData;
+      const images = [...clipboard.files].filter((file) => file.type.startsWith("image/"));
+      event.preventDefault();
+      if (images.length) {
+        insertImages(images);
+        return;
+      }
+      const html = clipboard.getData("text/html");
+      const source = parseBody(html);
+      const figures = [...toFragment(html).querySelectorAll("figure")];
+      if (figures.length) placeImages(figures);
+      const rich = document.createElement("div");
+      rich.append(safeContent(source, false));
+      const plain = clipboard.getData("text/plain");
+      if (rich.innerHTML.trim() || plain.trim()) {
+        const target = event.target.closest(".block-text");
+        if (target) selectBlock(target.closest(".board-item").dataset.block);
+        else addTextAt(centerPoint(), true);
+        if (rich.innerHTML.trim()) document.execCommand("insertHTML", false, rich.innerHTML);
+        else document.execCommand("insertText", false, plain);
+        updateNote(true);
+      }
+    }
+
+    function startGesture(event) {
+      if (!active || (event.button !== 0 && event.button !== 1)) return;
+      const node = event.target.closest(".board-item");
+      const block = blocks.get(node?.dataset.block);
+      const { x, y, zoom } = camera;
+      let mode;
+      if (spaceHeld || event.button === 1) {
+        mode = "pan";
+      } else if (active.readOnly) {
+        if (!block) mode = "pan";
+      } else if (connecting) {
+        const path = event.target.closest("path[data-from]");
+        if (path) {
+          boardLinks = boardLinks.filter(({ from, to }) => from !== path.dataset.from || to !== path.dataset.to);
+          setConnectMode(false);
+          updateNote(true);
+        } else if (block) {
+          connectBlock(block.record.id);
+        } else {
+          setConnectMode(false);
+        }
+        event.preventDefault();
+        return;
+      } else if (block) {
+        selectBlock(block.record.id);
+        if (event.target.closest(".resize-grip")) mode = "resize";
+        else if (event.target.closest(".block-grip, .image-item .image-stack")) mode = "move";
+      } else {
+        selectBlock(null);
+        mode = "pan";
+      }
+      if (!mode) return;
+      gesture = {
+        mode, block, pointer: event.pointerId, startX: event.clientX, startY: event.clientY,
+        camera: { x, y, zoom }, original: block ? { ...block.record } : null,
+        imageRatio: block?.record.type === "image" ? block.content.querySelector("img").getBoundingClientRect().height / (block.record.w * zoom) : 0,
+        moved: false
+      };
+      viewport.setPointerCapture(event.pointerId);
+      viewport.dataset.drag = mode;
+      event.preventDefault();
+      viewport.focus({ preventScroll: true });
+    }
+
+    function moveGesture(event) {
+      if (!gesture || event.pointerId !== gesture.pointer) return;
+      const dx = event.clientX - gesture.startX;
+      const dy = event.clientY - gesture.startY;
+      if (!gesture.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+      gesture.moved = true;
+      const { mode, block, original } = gesture;
+      if (mode === "pan") {
+        camera = { ...gesture.camera, x: gesture.camera.x + dx, y: gesture.camera.y + dy };
+        showCamera();
+      } else if (mode === "move") {
+        block.record.x = Math.round(original.x + dx / camera.zoom);
+        block.record.y = Math.round(original.y + dy / camera.zoom);
+      } else {
+        const vertical = gesture.imageRatio ? dy / gesture.imageRatio : 0;
+        const changes = Math.abs(dx) > Math.abs(vertical) ? dx : vertical;
+        block.record.w = Math.round(Math.max(125, original.w + changes / camera.zoom));
+      }
+      if (block && mode !== "pan") {
+        positionBlock(block);
+        drawConnections();
+      }
+    }
+
+    function finishGesture(event) {
+      if (!gesture || event.pointerId !== gesture.pointer) return;
+      if (gesture.moved && gesture.mode !== "pan") updateNote(true);
+      delete viewport.dataset.drag;
+      gesture = null;
+    }
+
+    function zoomWheel(event) {
+      event.preventDefault();
+      if (event.ctrlKey || event.metaKey) {
+        const bounds = viewport.getBoundingClientRect();
+        zoomAt(Math.exp(-event.deltaY * .006), event.clientX - bounds.left, event.clientY - bounds.top);
+        return;
+      }
+      const unit = event.deltaMode === 1 ? 14 : 1;
+      camera.x -= event.deltaX * unit;
+      camera.y -= event.deltaY * unit;
+      showCamera();
+    }
+
+    const workspace = $("workspace");
+    const hasFileDrop = (event) => Array.from(event.dataTransfer.types).includes("Files");
+    viewport.addEventListener("pointerdown", startGesture);
+    viewport.addEventListener("pointermove", moveGesture);
+    viewport.addEventListener("pointerup", finishGesture);
+    viewport.addEventListener("pointercancel", finishGesture);
+    viewport.addEventListener("lostpointercapture", finishGesture);
+    viewport.addEventListener("wheel", zoomWheel, { passive: false });
+    viewport.addEventListener("dblclick", (event) => {
+      if (!event.target.closest(".board-item") && !connecting) addTextAt(pointerOnBoard(event));
+    });
+    workspace.addEventListener("dragenter", (event) => {
+      if (!hasFileDrop(event) || active?.readOnly) return;
+      event.preventDefault();
+      dragDepth++;
+      workspace.classList.add("is-dragging");
+    });
+    workspace.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) workspace.classList.remove("is-dragging");
+    });
+    window.addEventListener("dragover", (event) => {
+      if (!hasFileDrop(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = workspace.contains(event.target) && active && !active.readOnly ? "copy" : "none";
+    });
+    window.addEventListener("drop", (event) => {
+      if (!hasFileDrop(event)) return;
+      event.preventDefault();
+      dragDepth = 0;
+      workspace.classList.remove("is-dragging");
+      if (!workspace.contains(event.target) || !active || active.readOnly) return;
+      insertImages(event.dataTransfer.files, pointerOnBoard(event));
+    });
+
+    $("filter").addEventListener("input", renderNav);
+    $("quick-note").addEventListener("click", () => createNote(quickId));
+    $("quick-refresh").addEventListener("click", () => reconnectFolder(folders.get(quickId)));
+    for (const id of ["open-first-folder", "open-project"]) {
+      $(id).addEventListener("click", () => connectFolder(crypto.randomUUID()));
+    }
+    $("save-note").addEventListener("click", () => saveDisk(active));
+    $("copy-note").addEventListener("click", () => createNote(quickId, { title: noteTitle(active), board: snapshotBoard() }));
+    $("download").addEventListener("click", downloadNote);
+    $("nav-toggle").addEventListener("click", () => showNav($("nav-toggle").getAttribute("aria-expanded") !== "true"));
+    $("storage-help").addEventListener("click", () => $("help").showModal());
+    document.querySelectorAll("[data-close]").forEach((item) => item.addEventListener("click", () => item.closest("dialog").close()));
+
+    title.addEventListener("input", updateNote);
+    title.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        focusText();
+      }
+    });
+    editor.addEventListener("input", () => updateNote());
+    editor.addEventListener("focusin", (event) => {
+      const block = event.target.closest(".board-item");
+      if (block) selectBlock(block.dataset.block);
+    });
+    document.addEventListener("paste", handlePaste);
+    $("add-text").addEventListener("click", () => addTextAt(centerPoint(), true));
+    $("connect-blocks").addEventListener("click", () => setConnectMode(!connecting));
+    $("zoom-in").addEventListener("click", () => zoomAt(1.25));
+    $("zoom-out").addEventListener("click", () => zoomAt(.8));
+    $("fit-board").addEventListener("click", fitBoard);
+    editor.addEventListener("click", (event) => {
+      const link = event.target.closest("a");
+      if (link && !event.metaKey && !event.ctrlKey && !active?.readOnly) event.preventDefault();
+    });
+    document.addEventListener("selectionchange", () => {
+      const range = currentRange();
+      if (range) selection = range;
+      updateFormatTools();
+    });
+    for (const tool of editableTools) {
+      tool.addEventListener("pointerdown", (event) => {
+        if (currentRange()) event.preventDefault();
+      });
+      if (tool.dataset.command) tool.addEventListener("click", () => command(tool.dataset.command));
+    }
+    $("insert-image").addEventListener("click", () => $("image-input").click());
+    $("image-input").addEventListener("change", () => {
+      const files = Array.from($("image-input").files);
+      $("image-input").value = "";
+      insertImages(files);
+    });
+
+    for (const tool of document.querySelectorAll("[data-tool]")) {
+      tool.addEventListener("click", () => {
+        annotation.tool = tool.dataset.tool;
+        if (annotation.tool !== "select") annotation.selected = null;
+        refreshAnnotation();
+      });
+    }
+    for (const [label, hex] of palette) {
+      const color = button("", { label });
+      color.style.setProperty("--swatch", hex);
+      color.dataset.color = hex;
+      color.addEventListener("click", () => {
+        if (annotation.selected && annotation.selected.getAttribute("stroke") !== hex) {
+          markSnapshot();
+          annotation.selected.setAttribute("stroke", hex);
+        }
+        annotation.color = hex;
+        refreshAnnotation();
+      });
+      $("colors").append(color);
+    }
+    $("undo-mark").addEventListener("click", undoMark);
+    $("remove-mark").addEventListener("click", removeMark);
+    $("apply-marks").addEventListener("click", applyMarks);
+    $("annotation").addEventListener("close", () => {
+      $("mark-preview").replaceChildren();
+      annotation = null;
+    });
+
+    window.addEventListener("blur", () => {
+      spaceHeld = false;
+      delete viewport.dataset.pan;
+    });
+    const mac = /Mac/.test(navigator.platform);
+    if (!mac) {
+      for (const item of document.querySelectorAll("[data-shortcut]")) item.textContent = "Ctrl " + item.dataset.shortcut.replace("⇧ ", "Shift ");
+    }
+    document.addEventListener("keydown", (event) => {
+      if ($("annotation").open) {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
+          event.preventDefault();
+          undoMark();
+        } else if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          removeMark();
+        }
+        return;
+      }
+      if ($("help").open || !ready) return;
+      if (event.code === "Space" && !event.target.closest?.("input, textarea, button, [contenteditable=true]")) {
+        spaceHeld = true;
+        viewport.dataset.pan = "true";
+        event.preventDefault();
+      }
+      if (event.key === "Escape" && connecting) setConnectMode(false);
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "y" && event.shiftKey) {
+        event.preventDefault();
+        createNote(quickId);
+      } else if (key === "k" && !event.shiftKey) {
+        event.preventDefault();
+        showNav(true);
+        $("filter").focus();
+      } else if (key === "s" && !event.shiftKey) {
+        event.preventDefault();
+        if (active?.readOnly) downloadNote();
+        else saveDisk(active);
+      }
+    });
+
+    document.addEventListener("keyup", (event) => {
+      if (event.code === "Space") {
+        spaceHeld = false;
+        delete viewport.dataset.pan;
+      }
+    });
+
+    function persistPending() {
+      for (const id of pendingCache.keys()) flushCache(notes.get(id));
+    }
+    window.addEventListener("pagehide", persistPending);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") persistPending();
+    });
+
+    async function initialize() {
+      let lastNote;
+      try {
+        db = await readDatabase();
+        const [savedNotes, savedFolders, selectionId] = await Promise.all([
+          read("notes"), read("folders"), read("settings", "active")
+        ]);
+        for (const note of savedNotes) notes.set(note.id, note);
+        for (const folder of savedFolders) folders.set(folder.id, makeFolder(folder.id, folder.handle));
+        lastNote = notes.get(selectionId);
+      } catch {
+        cacheFailure = true;
+      }
+      if (!notes.has(sampleId)) {
+        const sample = sampleNote();
+        notes.set(sample.id, sample);
+      }
+      ready = true;
+      openNote(lastNote || notes.get(sampleId));
+      if (!lastNote && !db) refreshActions();
+      await Promise.all([...folders.values()].map(restoreFolder));
+      refreshActions();
+    }
+
+    initialize();
+  </script>
+  <!-- Fictional Orbit billing example adapted from Screensho (https://github.com/airokz/Screensho). -->
+  <script type="text/plain" id="sample-image">
+/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAADhKADAAQAAAAB
+AAACIAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgCIAOEAwEiAAIRAQMRAf/EAB8A
+AAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYX
+GBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfI
+ycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMR
+BAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWG
+h4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUF
+BQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ
+EBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAOf/aAAwDAQACEQMRAD8A/KeiiivvD58KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAK
+KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiii
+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
+qP8AhkP9p7/omOu/+AjV/VBRR/bM/wCVB9Tj3P5X/wDhkP8Aae/6Jjrv/gI1H/DIf7T3/RMdd/8AARq/qgoo/tmf8qD6nHufyv8A/DIf7T3/AETHXf8AwEaj
+/hkP9p7/AKJjrv8A4CNX9UFFH9sz/lQfU49z+V//AIZD/ae/6Jjrv/gI1H/DIf7T3/RMdd/8BGr+qCij+2Z/yoPqce5/K/8A8Mh/tPf9Ex13/wABGo/4ZD/a
+e/6Jjrv/AICNX9UFFH9sz/lQfU49z+V//hkP9p7/AKJjrv8A4CNR/wAMh/tPf9Ex13/wEav6oKKP7Zn/ACoPqce5/K//AMMh/tPf9Ex13/wEaj/hkP8Aae/6
+Jjrv/gI1f1QUUf2zP+VB9Tj3P5X/APhkP9p7/omOu/8AgI1H/DIf7T3/AETHXf8AwEav6oKKP7Zn/Kg+px7n8r//AAyH+09/0THXf/ARqP8AhkP9p7/omOu/
++AjV/VBRR/bM/wCVB9Tj3P5X/wDhkP8Aae/6Jjrv/gI1H/DIf7T3/RMdd/8AARq/qgoo/tmf8qD6nHufyv8A/DIf7T3/AETHXf8AwEaj/hkP9p7/AKJjrv8A
+4CNX9UFFH9sz/lQfU49z+V//AIZD/ae/6Jjrv/gI1H/DIf7T3/RMdd/8BGr+qCij+2Z/yoPqce5/K/8A8Mh/tPf9Ex13/wABGo/4ZD/ae/6Jjrv/AICNX9UF
+FH9sz/lQfU49z+V//hkP9p7/AKJjrv8A4CNR/wAMh/tPf9Ex13/wEav6oKKP7Zn/ACoPqce5/K//AMMh/tPf9Ex13/wEaj/hkP8Aae/6Jjrv/gI1f1QUUf2z
+P+VB9Tj3P5X/APhkP9p7/omOu/8AgI1H/DIf7T3/AETHXf8AwEav6oKKP7Zn/Kg+px7n/9P91KKKK0MwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKK
+KACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigA
+ooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKK
+KACiiigAooooAKKKKAP/1P3UooorQzCjBpycuoPqK/Ojw54ttbnwnFd+F/FOsX3xOOrzxx2C3NxcQSBdRdPLmgYGFYRbj5m42jkHNa06XMTKVj9FaK+fb/4v
++IdO1Xx3qF3pFtH4W8ASyx3Vx57G6uGFpHcIkMW3bndIFJZgMHjPNaFj49+JFprekeHvFeh6dY3nim3uH0torqSWKK7t4/ONtdny1IJTJ3xhhlSMdMr2TDmR
+7lRXxJ8KrzVrbwj4I8R+KIzeah4s8VKpuIr+63M3+l/PKjYTauzasSjYVwTyK1tH+NF14R8Kabpl1eWj6vrmt+IUiudYujBawW1jeyAl5MMxwCiRooyfYCtH
+h3shc/c+xaK8v+E/xGi+JXh+71Hy4EutMvZbC4NrN9otpJIgrCSCXA3xurAgkAjkEZFeoVhKLTsyk7hRRRSGFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFF
+ABRRRQAUUUUAFFFFABRRRQBUvtQsNLtnvdTuY7S3jxulmcRouTgZZiAMnisi18YeEb6dbay1uxuJn4VI7mN2J9gGzXyL/wAFFAG/ZG8ZBhkebpnX/r+hr4D1
+L9kn4Cad+xbY/HWDUbnQ/Ga6DDqaTC8ASa9xkQiLAIMh+VdpyDg9q2hTTV2yJSaZ+7FFfmf8If2pfGvg/wDY28D+PPEHhzVfHXifUZ7jTLSO2jd3uFt5mjim
+uJQrbV2gLuIJdhxk5Ndb4J/bJ8d6f8XfDvwf/aD+HEngTUPF+0aXcR3QuY2dztRZBgYy3y5BOGIyADmk6T1Hzo/QOivkH4JftO6p8Sfjf8QPgV4v8OxeHtb8
+GMzQGO4acXkCS7DIAyJt+Vo3AGeG9q5jwj+19qnjj4g/F/w/4d8MQz+G/hVYX1w2pm6bN3c2itshCCMhRI8cnzbjhVzg5xS9mw5kfctFfk1B/wAFFfidrvwq
+T4peE/hFLfaZpUsi65dfaXNlZgOBGiS+WCzlCGc7dqbgDmt3xz/wUM8Y6d4dsvih4C+Fl3qvw4zBDdaxdytAv2qQL5sMWEYfu3Jj3t8rOCB2qvYSF7RH6kUV
+8kfFT9sDwF8Nvg34V+LEFlcaxN45jgOi6ZFhbi4kmQOVY8hRHuCuRn5iAASRXmvhj9srx3oPxB8NeBP2ivhpP8PU8ZuItKvvtIuITKxCrHMNqlDuZVPdSRkA
+HNSqb3HzI/QGivz88Z/treI/Df7QHiv4CaB8PpvEuq6RbodMSynJnvbl4opdsiFNsUaK7M7ljgL0yasfBL9s3xP8Ttb8b/DXxD4Al0H4k+E7G4vbfR2nLLev
+AB+43silHLMg6EFW3A0eyla4c62PvuivxW/Yk+Mvx71j9oLxxpGpeH77W9P1TVVTV1uL95I/Dame4JCI+QwDZjwu3hBX6h/tB/FW4+CXwe8R/FG005dWl0KO
+F1tXkMKyebMkWC4ViMb89D0pzpNOwRldXPZqK/KzVP8Agoh470zw54V+Jk/wouYvh9qrW8F9q7zMEFzJ/rktvkAdYyGCs20OVIGK0PGX/BQnxZ4K1/RfEesf
+C+8tfhZ4hufK0/W55Gjnu4M83EcRXaAV+dUZgWXnNP2Ehc6P1Dor5K/aH/ap0/4M6l4b8E+EtAn8a+N/GCh9M0u2by90THCyyPhiAxBCgKScEnABNcj8MP2u
+PE+s/EqX4JfGLwFN4H8c3NjJe6Xbm4Fxb3+xGcRpIANrNsbHUHBGcjFSqbtcrmWx9x1m2us6Re3k+nWV9BPd2v8AroY5FaSPnHzqDleeOa/FX9n744/tG337
+YvjOK58J3+ozajMkOp6FLqLvBoFvJcQiSdAwKN5Y7Kq53VD8NviT4n+Gn7aP7QM3gHwfdeN/EmrXFxBZ6fa/ICI7oSSSzS4ISNBjnGSxAHXjT2BHtEfuFRXx
+h+y/+13bfHifxX4a8X6A3g3xT4MzJqFpLIXjWFWKO+5lRlMbKQ6sOODk14xP+3x4+8XS+IPEfwQ+El54v8D+FpHW91VpzCXSMbmeOMI3Gz5sZLbcEgZrP2Ur
+2K50fptVW9vrHTbZ73UbiO0t48bpZXCIuTgZZiAMk4r5S039sr4Wal+zleftHxCddL08/Z57A7ftS35Kqtr12lmLKQ2cFTu9a+Cv2gf2pfiZ8W/2WvE0njb4
+V3nhfwt4rS0Gj6usv2iCR0u4pVWYFEKiREbY+NpIwOoNONJtic0ftLa3VrfW8d5ZTJcQTDckkbBkYeoYZBH0qevmz9joAfstfDAAYA0WD+bV9J1nJWdikwoo
+opDCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiig
+AooooAKKKKACiiigAooooA//1f3UooorQzFU4IPpXFfD/wAGW3gDwxB4ZtbhrtIZrqbzXQIx+1XEk5BAJ+6ZMD1ArtKKd9LAeaf8Kv0W4s/HGmapM93Z+Orh
+5rqPAQxB7aO2KowJzgRhgT0Pbis7w38NNYsfEekeIvF/iWXxHJ4dhlh01GtktxGZlEbzSlWbzJjGNu75QASQMmvXKKr2jFZHkGlfCGx0rw54O8OpqUkieD9U
+/tSOQxgGdsznYwz8o/fnkZ6D1rK/4UlBZ2OmtousNa6xpF9qd5bXctsk8ZTVZmmnglhZsOmSMEMGBUHPUV7pRT9rIXKjlfB/h288M6Q1jqOqPq91LNJPJO8U
+cA3SH7iRxjCIo4UZJ9Sa6qiiobuUFFFFIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAPiX/AIKJAn9kfxkAMnzdM/8AS6Gv
+nT9nv9gH4FfED4ReBfiB4wm1i/udW063vZ7Q3uy18xxkqqhNyr7Bgfev1cu7Ozv4Gtb+3juoHxujlRZEODkZVgQcGpILe3tYUtrWJIIYxtRI1CIoHYKMAD2F
+aqq1GyJcU3dn5lft2eNPGfwP8MfDLwT8MLy48CeAru6NlqeoaVDuks7eIxhI0xyvyNI+AQzlevXPxJr4+G1x+1J8E774YeKte8d2Mms2S3Ota1JLKs1wLuJj
+FbmVEwI1YFwoxlhzmv6CNQ03TtWtHsNVtIb21k+9FPGssbfVXBB/KqcHhvw5bR2sNtpNnElj/wAe6rbxgQ85/dgL8nPPy45qoVklsS4XZ+U37bFxqn7N37R3
+hL9qTwzA3k67pt9o9+EHDXaWzpAW7fMrRnn/AJ5V337LHwrn+Hn7DHi/xFq8Z/tzx3o2sazdO4/eGOWzlW3Dd+Yxv+rmuk+Pn7Mfx4/aR+IkWieOfE+l6f8A
+CTTtRjvrWztUZtQdEj8tlclAN7AvglsLu6HFfoHbadYWenQ6RbW6JZQQrbpDtBQRIuwJg8bQoxj0pyqWikCjq2fjn+zipH/BL74kgg5MeucY/wBiKlmU/wDD
+pBFxzsTjHP8AyGRX7ERaRpFvZPptvYW8VnJndAkKLE27rlAApz3yOaP7I0j7B/ZX2C3+w/8APv5KeT1z/q8bevPTrzS9tre3W4+Q/Cr47+BdfvP2Wv2aPijb
+QXs+heFLNI9UawJFzaxTyRus8Zwdrfu2CuRhW2561pJb/su/FX4ieCfCHhvxd8RfiTqFzdxzw7pvNTTpAynfKLlF2gYzIydFXk9K/cpLKyjtBYR28aWoXZ5I
+RRHs/u7ANuPbGKytJ8K+F9AmludB0ay02afiR7a2ihZx/tFFBP40/b6C9mfmJ8OFLf8ABVP4iyEZxo0mDjjm2s+hpvgAbf8Agq342bGB/YbknH/TpZ1+pqaX
+pkd6+px2UCXsgw04iQTMPQyAbiOB1NC6XpiXzamllAt642tOIkEzDpgyY3EcDjNT7X8rD5D8ef2RfHvh/wCEf7XHxh+H3j8z6VrPjXXfs+lxvA5WaT7XcyLl
+gMKHSRWVjwQetfa37eoJ/ZK+IIAyfs9p/wClkNfVNxoWh3eoRatd6bbT30GPLuJII2mTHTbIRuGO2DV26tLS+ge1voI7mCT70cqB0bHPKsCDzSdT3lIFHSx+
+N3xiUj/glN4JUL/BpXGP+nmSn/t2qT+w58GgBkg6Pxjp/wAStq/YaTSNImsV0yawt5LJMbYGhQwjHTEZG0Y7cUXWkaRe20dle2Fvc28ONkUsKPGmBgbVYEDA
+4GB0q1W1vbqJwPxg/bI8ISeGP2gPhf8AGLxfc6vpngW90Sy0+61XRWZLuwmiikBCuoYrkSK2MZZd4HNb3wQ039nf4g/tOeGLn4f69468e6r4ZT7ZFrN/Ksth
+bBA5MUzTIsqod2OBgs2B3r9h7uwsb+0awv7aK5tXGGilRXjIHQFWBB/KqWj+HtA8Owvb+H9MtdLilO50tYEgVm9SEVQT9aXttLD5Nbn5CfD3x/4d+CP/AAUU
++Kb/ABJafSovGLrZ6ZIYHdJpbya3aE5UHCNg/MeAeCa7P9kyMr+31+0OWXkG5AJH/T7HX6lX2g6FqlzBeanptreXFscxSTQRyPGQc/IzAleeeKng0vTLW6lv
+rWyghubj/WyxxIsknOfncAM3PqaHWutgUD8hfgx4dufFX7Zv7Uvhazf7PNrWl6pZxydAslxKkatn6tk1x37LH7T3gv8AZa+DPi74L/F/S73S/F+i319LDY/Z
+Xb7a9xGqCPcBtGGXBLEAoQQTX7VwaXpltdS39tZQQ3U/+smSJFkfv8zgbm/E1R1Dwx4a1e8i1HVtIs727gx5c09vHLImOm12UkY9jQ6yejQuTsfhL4b/AGdv
+ifN/wTw8WXbaXcR32qa/beIbfT9jec2n2sYheQR/e+YMzgYyVQH0rrfiv+1v8P8A4lfsTQ/CLwzpl7P4os9L0u11GD7K4g0+PTpIFe4abGzazIqpg5y+CBzX
+7k9OlYNv4V8LWouxa6LYwi/Ia5CW0Sicg5BkAX58Hn5s80/b33Qez7Hhf7HgI/Zb+GIPH/Elg/m1fSVQ29vb2kCW1pEkEMYwkcahEUegUYAH0qasJO7uWkFF
+FFIYUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUU
+AFFFFABRRRQAUUUUAFFFFAH/1v3UooorQzCinxgNIqnoSBX5X6X+0j8f9M+Dw/aD1fxHoWp6VBrcmnzeHjZGC8lgW/8AseIJ1lOZdvzgFOQDW1Kg57EylY/U
+2ivm3xx+094P8Aa7dafr2ha4uk6bcW1pfayti39nWs13tEYeRiCwBdQzIrKpOM1tX/7RPgHSdM+JWp6uLmzHwskCarFJGPMdZIxLC8ADfOswYCM8ZPHFL2Mt
+7BzI94or5S8TftdeB/C1/qmlXnh7Xrq70PTNP1fUI7ay842llfxeaJZirYURLxJk8HgZ5xveE/2ofh14r8Y/8IklvqOlpc6ZNrOn6hf2rW9lqNhbYM09s7HL
+IqndkgZXkcU3Qna9g50fR9FfNngf9qHwL458RaJocGl6tpVv4rWZtC1C/tDBZ6qIFLt9ncknJQb0DhSy8iua8O/tl/DTxFceHXh0jW7TSfEupHR4NVnsitgm
+o+a0SW7zBiNzleCMgZGSDkA+rz7BzrufXFFfLvwF+PniD4t+NPiF4Y1nwvdaNB4T1WWztp5ISi+VGqYiuCXbFySxbaoxswetHjj9rLwB4D8R+KfDmpaTrN43
+guSz/te5tLMzW1nBeRiRbiSQN8sag4bPOc4BAJo9hO/LbUOdWufUVFfOnhX9p34e+JvE+reGLq21HQG03Sn12K51S1a2gvNKiOHu4Gbkxjg8gEg5xWX4a/aq
+8HeJr60sIPD2u2cmt2Nzf6Ebqy8oa1Fax+a62eW5kKYZUfaWUgjij2E+wc6Pp+ivzd079sXx1rXwb8AfEy70N9Gl1jxfaaPqAW0eWK6spJJw4sl3s7SYjVD3
+8zIANfRWm/tWfDSbw14z8ReJLfUvDEngKSCPVLDU7UxXqG7GbbZEpbeZ8gIAck1U8LNdBKoj6Yor508I/tOeAfET+ILTX7LU/Bt/4a03+2bq11y1NpMdN5/0
+mMZYOgIwcHIOBjNeT2/7Vl74y+Kfwl8N+EtH1HRNG8aXN+051ewaBr2xitDNBPauWI2lxz/FgjIAINJYaeugc6PuOiiisCwooooAKKKKACiiigAooooAKKKK
+ACiiigAooooAKKKzZtY0q3cxT3cSOOoLDIpNpbl06Upu0Vc0qKyP7f0T/n+h/wC+xR/b+if8/wBD/wB9il7SPc2+pVv5H9zNeisj+39E/wCf6H/vsUf2/on/
+AD/Q/wDfYo9pHuH1Kt/I/uZr0Vkf2/on/P8AQ/8AfYo/t/RP+f6H/vsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq38j+5mvRWR/b+
+if8AP9D/AN9ij+39E/5/of8AvsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq38j+5mvRWR/b+if8/0P/fYo/t/RP8An+h/77FHtI9w
++pVv5H9zNeisj+39E/5/of8AvsUf2/on/P8AQ/8AfYo9pHuH1Kt/I/uZr0Vkf2/on/P9D/32KP7f0T/n+h/77FHtI9w+pVv5H9zNeisj+39E/wCf6H/vsUf2
+/on/AD/Q/wDfYo9pHuH1Kt/I/uZr0Vkf2/on/P8AQ/8AfYo/t/RP+f6H/vsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq38j+5mvRW
+R/b+if8AP9D/AN9ij+39E/5/of8AvsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq38j+5mvRWR/b+if8/0P/fYo/t/RP8An+h/77FH
+tI9w+pVv5H9zNeisj+39E/5/of8AvsUf2/on/P8AQ/8AfYo9pHuH1Kt/I/uZr0Vkf2/on/P9D/32KP7f0T/n+h/77FHtI9w+pVv5H9zNeisj+39E/wCf6H/v
+sUf2/on/AD/Q/wDfYo9pHuH1Kt/I/uZr0Vkf2/on/P8AQ/8AfYo/t/RP+f6H/vsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq38j+5
+mvRWR/b+if8AP9D/AN9ij+39E/5/of8AvsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq38j+5mvRWR/b+if8/0P/fYo/t/RP8An+h/
+77FHtI9w+pVv5H9zNeisj+39E/5/of8AvsUf2/on/P8AQ/8AfYo9pHuH1Kt/I/uZr0Vkf2/on/P9D/32KP7f0T/n+h/77FHtI9w+pVv5H9zNeisj+39E/wCf
+6H/vsUf2/on/AD/Q/wDfYo9pHuH1Kt/I/uZr0Vkf2/on/P8AQ/8AfYo/t/RP+f6H/vsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq3
+8j+5mvRWR/b+if8AP9D/AN9ij+39E/5/of8AvsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FH9v6J/z/Q/99ij2ke4fUq38j+5mvRWR/b+if8/0P/fYo/t/RP8A
+n+h/77FHtI9w+pVv5H9zNeisj+39E/5/of8AvsUf2/on/P8AQ/8AfYo9pHuH1Kt/I/uZr0Vkf2/on/P9D/32KP7f0T/n+h/77FHtI9w+pVv5H9zNeisj+39E
+/wCf6H/vsUf2/on/AD/Q/wDfYo9pHuH1Kt/I/uZr0Vkf2/on/P8AQ/8AfYo/t/RP+f6H/vsUe0j3D6lW/kf3M16KyP7f0T/n+h/77FPj1vR5XCR3sTMeg3ij
+nj3E8HVWrg/uZqUUUVRzhRRRQAUUUUAf/9f91KKKK0Mx8bBXVj0BBr4s/Z8/ZB8CfDzw/Z6h8Q/DGk6r41tdSvb0agoafAluXltyN+F3IhA+7wRwe9faFFaR
+qySaT3E4p7n5m/GL9lP40/Ei/wDH1rNJp2sjxDqa3ularqGqXitYWSvG62UdiqmBSu0jzOeCT1Iqb4z+CdP+JX7Wug+BfCd8tzZ6za2T+OrWJSVjg0GVbuy8
+5gNoafeseCclcdq/SyokggikkmiiRJJcF2VQGbHTcRyfxrdYuXUzdJHyf4n+Bni/WfHPxt8SWk1otr8RfC1rounK0jBkuYbaaJjMAuFTdIMEE8Z4rAuf2a/E
+usah8MINYurZNM8L+CNT8L6o0UjGUz39rFbh4AVwygoxySO3FfalFZrEyX9eViuRH5+/BP8AZj8b+CfEPg+HxboHh1rLwUH26vFe39zeXjxxmKCWG2kZYbZ8
+H9594dQFxV/Tv2ZfiBafs/eBfhbLc2B1bw14xt9fuXEr+S1rFqUt2yo2zJk8twACAM5Ge9fedFU8XNu/9f1qJUkfOfwo+HHjn4efFb4mX94lldeFPG2qNrlt
+cpMwvIrl44omt5ISm3aArEOH9Bjnjzzxl+z5431//hog2VxZr/wtawsbXSt8rDy3trRoH+0YQ7BuPGN3FfZ9FQq8k7/1oVyI+OfFX7OOveMvGel3mp3kFvoq
+/Du88IXbRuTOt1dGPEkalQGjUITkkHtiuR+B/wCzf428G+KvCd34z8O+HYYPB1vJEup217f3d5dzeV5Mc0MMrLFbZX/WDDZyQABivvSiq+tTtYXs1e5+fPhX
+9mz4taV8P/Anw11NtLNp8PvG9rrtveR3Eha801J5p5C0ZjGyYGQAJkg8/MK6H4nfsu+LPiH4k+LmrQalaWA8Yf8ACNXWjSMWk2Xmg/Pi5QLxG7gD5STg5xxi
+vuWin9ane/8AXcXs1ax8M6p+z78UvjRrXizxV8aJdM0C61bwlc+FLC10mWS6RBduJpbqaR1TP7xRtQDhc85qLw18Hf2hNW8bfB3XfiL/AGBa6d8LftNuy6fP
+NJNdxvZfZUn+eNQpO1f3YPHJz0FfddFH1mWw/ZoKKKK5iwooooAKKKKACiiigAooooAKKKKACiiigAooooAw9allP2bT4nMf2pm3svBEaDLAHsTwM+maiigg
+gQRwRrGo7KMUurf8hPTvpP8A+grUlcFZ+8z6jAq1CFut3+LQYFGBXH+NfHPh74f6XBq/iOSVILq5is4lghkuJZJ5s7EWOJWYk4PQUnhHxxo/jRLqTSbe+txa
+FA/22yuLMnfnGwTom7pztzjjPWsOdX5b6nofVqvs/a8r5e/Q7HAowKTcuM5GKMjOM81RhcXAowKTI6ZrM1zWtL8OaPe6/rdwtpYafC888r/dSNBkk/0HUngU
+NjjFtpLc1MCjArzl/iv4HTwHp/xI+3M2iasIvsbLFI01w87bY444QvmNI5GAoXNMsPi14GvvDOreLJb17Gy0BjHqCXcMlvPayYBCSQuA4Zgy7Bj5sjbnNR7W
+Pc6fqNe1+R722e+1vW56TgUYFeeeE/if4V8YS39rZNcWF3pcaT3FvqFvJZTJBJnZNsmCkxttPzDjIIPNd9BPDcwR3NtIssMqh0dSGVlYZBBHBBHQ04yT1RlW
+oVKb5ZppkuBRgUmRzz060ZGM9qoyuLgUYFJkHkGloC4YFGBSAg9DnFU9R1Kw0nT7rVdSnW3s7KN5p5XOFjjjUszMewABJoGk27Iu4FGBVaxvLXUrO31CwlWe
+2uo0likU5V0kAZWB9CCCK5HwZ4+0Xx2uoXGgxXJsrCd7cXUsLRQXDxO0chgdv9YqOhUsOM0uZbFqjNxcktFv5Hb4FGBWPq+t22jCyNxDPP8Ab7qK0TyInm2v
+NnDPsB2RjHzOeB3NQeHfE2j+KrGfUtFmM1vbXVzZuxUpia0laGVcNjo6kZ6HqKOZXsHsp8vPbQ38CjApMjGe1Ydj4k0fUde1Tw1aTb9Q0ZLaS5TaQEW7VmiO
+7odwU9OnehsmMZNNrp/wxu4FGBXM3PivS7bxdYeCcPJqV/aT3wCLlYreBkQvIf4dzuFX1IPoa6XIJIB6UJpjnCUUm1vqLgUYFJkEkA8isLxF4m0bwrZRahrc
+/kQT3NtZoQpYma7lWGJcLk/M7AZ6DqaG7asUISk1GKu2b2BRgUHAO09fSub8XeLNE8DeHLzxV4jmaDTrAIZXRGkYb3WNcIgLMSzAYAobsrsKcJTkoxV29jpM
+CjArzLQfi74I8QXN7YW1xcWl7p9q97LbXtpPZz/ZovvypHOiM6r0JUHBxmt3wf498K+PPCFr478M3y3OiXcckqTsDHhYiQ+5XAK7SpyCBipjUi9mb1cHWgm5
+wa26d9vvs7HYYFGBXjMPx7+Hd54QsvHWmy3uoaJftcrHPa2FzOF+yNtlMgjjYooOcFgAcHHSuo8C/Enw38Rbd7zw0l6bdY4pllubKe1jljmGUaJpkUOCOflJ
+4we9KNWLdky6uXYiEXOcGktHps9rHfYFGBWBqfibR9H1nRNAv5jHe+IZZobNApIkeCJpnBI4XCKTz16Vg+FfiZ4L8a6DqfiTw3qAu7HR5rm3u22srRSWufNV
+kYBuAMjjkcjNVzq9rmSw1Vx51F27+t0vxTXyO9wKMCuJ8PfEPwn4pvrXTdGuzLcXul2+swK0bJ5ljcnbHKpYDPPDDquRkDIqWbx94Vgm8SwzXoT/AIRGJJtT
+cq2yBZIjOAWxgt5Y3EDJGRnqKOdb3B4Wqm4uLuvL5fnodjgUYFcJD8SfB9x8Pn+KMV6T4ditZLx5/LcMsMOfMzHjeGUqQVxkEYxXQax4h0rQfDl54r1OUx6b
+YWr3k0gUsVgjTzGbaOT8ozjGaOdb3E8PUT5XF3vb59vU28CjAryfXPjT4G0DU4NHu3vbi6nsYdR22lhc3Wy1uCwjkcwxvsBKnrg8V3fhvxNoPi/R4Nf8NXsd
+/YXG4JLGcjKnaykHkMpGCDgg8EUlUi3ZMqrg60Iqc4tJ9bG7gUYFefeNvib4W8BT2VhrBubnUNRV3t7Oxtpbu6kjixvcRRKzBFyMscDJxnNZL/GjwN/wjNn4
+us3vL/TrySaLdaWNzcSQyW/EqTxxxs8TIeCHA5pOrFO1y4YCvKKnGDs9tN/6s/uPV8CjArzXwX8WPCHj6ym1TQDeLYw2wu/tN1ZT2sDwMCQ6STIquMDPyk8c
+9KTTvi34M1nwRF8QtEludS0eaUwqbW0nnn3q5QgwIhkGCOcr0wehFNVYvW4SwFeLcXB3TS26vZerPS8CjArx/wAMfHHwJ4va4/sb+0DFaJdNLNNp11DAhs8+
+crSyRhA6FSCuc5GMZqx4S+MvhHxvdWNr4dt9TlGpR+bbzTaZdwWzoULq3nyRLGAw6EnnjHWkq0Hsyp5biY35qbVt9NvX7j1jAowK4/wF4xtPHnhe18S2kD2h
+leaGa3kIMkFxbSNDNE5HGUdCMjr1rsKuMk1dHLVpyhJwno1oGBRgUUUyLhgUYFFFAXDAowKKKAuGBRgUUUBcMCjAoooC4YFGBRRQFwwKMCiigLhgUYFFFAXD
+AowKKKAuGBRgUUUBcMCjAoooC4YFMeKKVSkqK6nqGGR+tPooC7ItHd7e6n0zcWiRFliyclVYkFc+gI4+tdDXO2P/ACHJf+vVP/RjV0Vd1B+6eBmsUqzt1S/I
+KKKK2PNCiiigD//Q/dSiiitDMKKVRkgeteX+GPit4Y1vwpaeKdWuItFjvJL6NI7mVVJFjO8EjA55HybuOgIqlFvYVz0+iuf0/wAV+GtWj0+XTdTt7lNVEjWh
+jkVhOIhmTZg/Nt746U2+8W+F9MhvrjUdVtreLTZFiuWeRVEMjqGVHz0YqQQOuDS5WO50VFcVf+NLI6Tpms+HZbbVLXUb63tBILhEjCzPsZlYnDOvZByTwKvz
++NPCVtrqeGJ9YtY9WkIC2rSqJSSMgbc5yR0HWnyMVzpqK5m88Z+E9P1uLw3e6vawapPjZbPKolYt0G0nOT29aW98ZeFNN1mHw7f6vbW+p3G3y7d5VWRt33fl
+Pr29aOVhc6WiiipGFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBz+rf8hPTvpP8A+grUlR6t/wAhPTvpP/6CtSVwVvjf9dEf
+U4T+BT9H+bPnP9pSV4NA8Gzx6gukmPxXpDfbHUOlvhpP3jKxAIXvkgVyXxI1W81T4T6jaweOh4juH1nQojc6cqWsttFPqECMoMLNyw3cn3r6tvtO07VIPsuq
+WkN5ASG8ueNZUyOh2uCMiqdr4d8O2MckNjpVnbRysjOsVvGis0ZyhYKoBKnlSeh6VxTott67n0eEzWFOFNON3B36a6p72uvvPnPWvhz4bk+Mng/wJ/pkfh2z
+0DVLo2q3tyFmmW9tirTP5m+TBcthm6+3FeTaxfWf/CKeJ/Ft5q11H8WbPX7iCxt1upVkV0vfLs7WO1DeW1vLb7C2UO4MzE55H3wbeBrhbtokM6qUEhUbwrEE
+qG6gEgEjpxVF9E0WTUl1qTT7ZtQQbVuTChmA6YEmNw/Opnhk72/r/huhths+ceXnTdrdd9W2n5Sv73eyPBvhx4ctNU+LPxH8VatJcz3uka4lvZI1zL9nt0k0
+21MnlwhhGSxY5JB9sGn/ABjPivU/E+g6Knhe913wlZj+0b0WZjP2m7hb/RreQOy/ukYea4/iIQdM19CR29vC8skMSRvM2+QqoBdsAbmI6nAAyewxUtaex93l
+ucf9qP2yrct7JJJ30sraWtbuuz13PgfwNrMlr8Jvgb4s8QWU2m6N4d1Zku5bgDYqT21zDBdHBOIxLIF3HoeeK9NtPFHgeXxn8U/iPrEsF14KsbPRoLi4ZRLb
+z3tj50rFBgh2j8yFBjPzgAcivqA6fYGyOmm1i+xldhg8tfK2n+HZjbj2xVddF0VdOGjrp9sNPHH2byU8jg5/1eNvXnp1rOOHaSV/6tY7K+dU6kpScGr32fRz
+5+299L/hofO3gHVdI8b3XiX4l+IpbfVdU1PSjbR6HbOlxLb6RGWkEEignfPOzkyDoCQg6En0vxNLDB8E9Yn0eyk0aGPw7ctb2u3yZLVRaMUj2j7jR8DA6EV3
+Wn+H9A0iVp9J0u0sZXG1nt4I4mK5zglFBIz2rUkjjmjeKZBJHICrKwBVgeCCDwQR1FaRptKzOHEY+MqilFaJqyv0XT/g79z4S8T6BeeHPAnwwsdKlZ9N8UPD
+Prs+pajdRJdXP2APbpcXCFnjR3z8ibVYhVPFVbWbUbTwpYaLrevx/wDCFXXjFLS8bTr24mjs7I2rN9jN5IEl8lrsICQ3Cts3Yr7uudO068sm0y8tYZ7NlCGC
+SNWiKjoNhBXA7DFQjRtHGmnRhYW408rtNt5SeRtPOPLxtxn2rF4TXR/1/kepHiJcqUo3d29/Nu/+JXsn2S6aHwPrl5p2lR/GS28C6rdXGi6InhiWIJcyzpao
+ly0l0sLli3lqoYtye65wMDuviX4/1HVPFnjm/wDhXqh1C4sfArSwNauZI0na9JLoBlTKsRyMAkcfSvpXRPh9oegeJtc8Q6fGkceuWtnaPZrEi28cdmJQNqgY
++fzTuGMV1Gn6Lo2kIsek6fb2KqpUCCFIgFJ3EfKBwTyR680LDSta9v8Ah3/mVVzyjzKSg5Wtv192Cd9NdY/O7+fxR8Pra607xDOdF8Rafpmn3Phy+lu10/Ur
+zVZWIRfJv2W4UhJYmJzggvkjbxXM6LbaVN4X8VeBJIk1a6vvB95efbdL1O5u7W8a3AKS3EUrb4rl3IYYOGG5TkDFffun6LoukNM+k6fbWTXB3SmCFIjIfVto
+Gfxo0/RNE0lpm0nTrayNycymCFIjIfVtoGfxpLCeYpcRLmlLlfTr1Wt29387/wCXnXwi0zwrf/CDw7pOkFbjSrrTYI5hHM75eSJfPXzNxdTvJBAYbTwMYr5U
+8N2Xhzwz8DPC2lpZzKfFWv3dvKW1Gaytibe5u2QXU4LMkRVNu1MGRsAnrX3xY6fYaXbi10y1is4AzMI4UWNAzHLHaoAyTyar3Oi6LeWB0q80+3nsmO427wo0
+Wc7s7CNuc85x15rWVC6XkrfkcWHzjklO92pSUt+3N+N2n8j4V8H6zqaaemj2d/v0/TPiVplpbC1uZ54EtpbZJJIY5Zj5jw+YzcNx1xxisy8n15tE8PaLGYE8
+P6h4t8W/bhd3U1jbSzx3kptYpp4BvCsS7BeA7KAT2P6AQ6RpNvGsVvY28SIyyKqRIoDoNqsAAMMoAAPUDgUXGkaTdWUmm3VjbzWkzFpIXiRo3ZjuLMhGCSeS
+SM55rL6o7Wud3+scOa/s+t9/Jq/rd3v3Phqzm1CDwfomieI/ECSeC7zxhJaXcthe3EsdtYi2ZorJr2QJKYTdgKWz90hN2K9R+B1v4bs/it8UbTwjdPd6TAui
+xwlpXnRCIZt8ccjlmZEYkDLHByM4GK+kzo+kNpv9jNY2508rs+zeUnk7euPLxtxn2p9jpemaXH5WmWcNmm1V2wxrGNq52jCgcDJx6ZNXDDWknfb/ACt9xz4n
+PFUp1IKLXN56fEpXatvpa580+KrvxBp/xI+K9/4fUv4gg8F2UmjqBuYlGvC2xT1Pnbcj1xWZ4ST4e6XYW+pfC3XbvUfF934evLhIGvJrtb2dYA6yXcchdVkW
+bAXGzkleRxX0xceGdJufE1l4veNl1SwtprRJFbAaCdldkcfxAMgZfQ59auWGi6Npc09zpen29nNcndK8MKRtIeuWKgE/jT9g73M3m0PZ8qT2V+zsrWfdaX6a
+t+p8Z+Cp/D1ndfCrVPAGsXWpeKNdmUa7HLdyztcW72skl493C7FY2inC7SFXafkHBxXns/8Awi9/8PvBviPU9XuZ/iDqPinS11WJ7mVpDOupp58ElsWKRxQ4
+GzCDbhcH5jn9DrTRNF0+8n1Cw062tru6/wBbNFCiSSd/nZQCefU1F/wj3h/7dLqf9l2n2ycqZJ/Ij81ypDKWfbkkEAgk8EA9qzeEdrX/AK0/E7I8RRU+blfR
+76uzk7PTbX8F5W+APFMvi3UvEnjXVdQ1Ww0fxDp2vyQaddXWp3kFzaQJIgs1hso1MUkUsZBIIPmbmyR2+nP2mhdN8DfEQhC/af8AQNoOdnmfbYMZxztz+le0
+T6Lot1qEWrXWn2819AMR3Dwo0yD/AGXI3D8DV24t7e7iaC7iSeJsZSRQ6nByMg5BwRmrjhrKSvuc1XPFKpQqKHwNO3pbReWn4/N/P2teCfHWp3eoePfiLfWD
+XOh6Jq9pZWumJKI/9NiHmySyTHcxxGAqgADknJxXzj4Ug1jQfCmj/BXSlkjtfixp2j3lpKoP+jJNbomuYP8AD+6jEi/7Upr9E3VZFZJAGVwQQRkEHqCD1Bqu
+tjZRtAyW8Sm1UpCQigxKRgqnHyggAYGOKJ4ZN3T/AK/4YWFz6UIOEoprS3RK12tPKWr7q66nzN8KbWKw+AvjGxtI/JggvfFcccYGAqJdXKqAPQAcV6v8G5Fj
++D3gUSuE/wCJFpv3jj/l2j9a9EjtLSGF7eKCNIpCxZFRQrFzliVAwdxJznr3rlfE3w+8IeL4bO21+w86LTwwgSOWWBYwwAIAhZBjCjA7dq0jScUrdFY5sRj4
+VnPnulKXN3fX079zz/4iMsnxb+DzRkMo1PVckcj/AJBk3pXzJ4Ys7/wF8Jv+Fs6RE8mn30es6Z4htkGd1ub27W2vVUfx27Ntc94mP90V9z+HfBvhrwpZR6fo
+VksEMMrzR72eZkkkUKzK8pZlyowcHpW6tlZJatYpbxLbOGDRBFEZD5LArjB3ZOeOc81nLDuTcm9f+G/yOqjnUaUFSjG8VZO+l0nN+dvi07NXPj21li8E/DD4
+M/GOQFIPDml2FhqpA/5hepW0cbk/9cp1ikHpzWBqVl4lvPhpoHhi10/7X4o+L2rya9qds8nk409Ct1JC0hHyKsCQW/P94ivt97Cwlsv7NltYnsygj8ho1MWw
+dF2Ebdo9MYqT7La+dHceTH5sKlEfaNyI2MqpxkA4GQOOBQ8N0v8A11/AqOfJPm5NU29+mrivlJ3fey2sfCOt3viHQvht8cvh54o0xdIln0u+8Q6dbRzCdFtd
+QVxcIjqACEuVZsAcCQV7Z8QfGfhLxD8DfGGmaFrFrf3cfhi9ZooZVdwq2pBJUHPBIBr3640/T7tma7tYpy8bRMZI1cmNuWQ5Byp7r0PpWda+F/DFiZGstGsr
+czI0bmK2iTfG33kbaoyp7g8GmqDV0n5fn/mRPN6c3GcoWafNo9L2invd68t992fNXhfxV4d8KfF17nxHqcGlxTeB9BCNPIIwxWa4JAJ6kA812/wTuIdQvfHn
+i2wX7PoHiHXWudN3jyxMkdtDDPcIpx8s0yMwP8X3u9ex3fh7w/qEsc+oaXaXUsKhEeW3jkZFXoFLKSAOwFYPin4d+DvGklrL4jsDctZoY4tk00IVWIJGInQH
+p3pqlJGdXMaNRNSTXMkm9HtbZab2XXTU8w+JUnhaP4g6NfR+Kn8HeKYtOuFtr140ks7mzaVTLbyCX5GZXVXAVlcDnpWj8MPFmoeL/h14j1G/htPMt7rU7UXl
+hGYrbURCuPtcanJ/eHgkk5ZTgkYr0ax8B+DtP0OLw3HpME+mwO0iQ3K/alV3OSwM+85/GumgtbW2t0s7aFIbeNdixooVFX0CgYA9qcab5uYyq46m6KpJNtbN
+22TfbXW+zbS6eXxlcajrLfsofD3wL4cjM2t+NtN03R7ePf5Z8qSDfdNuPCbbdHG49CRXbfCK48Q+EPipr/gzxDo0fh+z8TwR6zplvDOtxGslqsdreIrqABkC
+KTb/ALxr6TSwsIxbiO1iQWYIgxGo8oEbSI8D5Rjj5cccVK9tbyTx3MkSNNCGEblQXQN97a3UZxzjr3qY0LNO+1jernMZQqU/Z6Tcm9dbtpry0sunfVXPm34Y
+7/8AhS/jpTnnVvF3Hr/plzWX+zvrUr+EvBOnzfEG01MHSLRF0hbeFJkYW64TerlyY8c/LzjnFfUsdpaQxPBDBHHFIWZkVAFYucsSAMEsSSc9e9ZFr4V8L2M6
+3Vho1lazqCFlhtoo5FyMHa6qCODjg01RacddiKmaQnGqnH43fo7b9157qzPLPgQVn0vxjqNrzp9/4r1ma0I+60YlWN2X2aZJCK9xrJ0LQtJ8M6Ra6BoVstnY
+WSbIYkzhVznqeSSSSSeSeTWtWtONopHnY2uqtWU47P8Ar7woooqzlCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAhsf+Q5L/
+ANeqf+jGroq5yx/5Dkv/AF6p/wCjGro67cP8J4WbfxvkvyCiiitzzAooooA//9H91KKKK0MxycOpPqK+L/AHgvUnu/hSmuaNI0OmXfiyWdZ4SVhM08jQM4YY
+G8HKZ69RX2dS5PrWkKlkxONz4/8A+EQ1fRvDPiHxFo+lSx3vg/xre6zpttHGVM1k/lrcxQqOqzRPLtC8FsVBF4V1LQbHwN4+8XaVNqEVzquo61r1skJneC51
+KEi1keEAlhaqFi6Hb17V9j5P5UZIORV+3ZPIfGi6DqmpC91/RdGuLPQ9V8c6Ff2Vq0DRMILcRpc3RhwDGkjqW5A6bj1rU8Mx6VoX9oeDPFvhC61rxJc+I7m8
+Ey2hdZ0muzNb3YuyAqrFEVH3gV2bcdq+t8nrmjJxjPFHtvIOQ+AfEvgnXJNV8a+GtfuNQ+1a/rkt1bLaaQt088E0iG2livSQIzCoA5I2bffnr/H1lqGh+O9b
+u/DOm3Wpapqt5pzy6de6b9ps9QaJYkE8F4v+oCKuTuOFZc455+z8nGM8UZOMZ4p+3fYXswb7xxSUUVzmgUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFF
+FFABRRRQAUUUUAFFFFAGTq1nNcpFPa4M9s29QTgMCMMufcfrWP8A2raodtxugcdVdSCP0rrqMmsKlDmdz08LmPs48kldfccj/a+nf89h+R/wo/tfTv8AnsPy
+P+Fdfk0ZNZ/Vn3Or+14fyP7/APgHIf2vp3/PYfkf8KP7X07/AJ7D8j/hXX5NGTR9WfcP7Xh/I/v/AOAch/a+nf8APYfkf8KP7X07/nsPyP8AhXX5NGTR9Wfc
+P7Xh/I/v/wCAch/a+nf89h+R/wAKP7X07/nsPyP+Fdfk0ZNH1Z9w/teH8j+//gHIf2vp3/PYfkf8KP7X07/nsPyP+Fdfk0ZNH1Z9w/teH8j+/wD4ByH9r6d/
+z2H5H/Cj+19O/wCew/I/4V1+TRk0fVn3D+14fyP7/wDgHIf2vp3/AD2H5H/Cj+19O/57D8j/AIV1+TRk0fVn3D+14fyP7/8AgHIf2vp3/PYfkf8ACj+19O/5
+7D8j/hXX5NGTR9WfcP7Xh/I/v/4ByH9r6d/z2H5H/Cj+19O/57D8j/hXX5NGTR9WfcP7Xh/I/v8A+Ach/a+nf89h+R/wo/tfTv8AnsPyP+Fdfk0ZNH1Z9w/t
+eH8j+/8A4ByH9r6d/wA9h+R/wo/tfTv+ew/I/wCFdfk0ZNH1Z9w/teH8j+//AIByH9r6d/z2H5H/AAo/tfTv+ew/I/4V1+TRk0fVn3D+14fyP7/+Ach/a+nf
+89h+R/wo/tfTv+ew/I/4V1+TRk0fVn3D+14fyP7/APgHIf2vp3/PYfkf8KP7X07/AJ7D8j/hXX5NGTR9WfcP7Xh/I/v/AOAch/a+nf8APYfkf8KP7X07/nsP
+yP8AhXX5NGTR9WfcP7Xh/I/v/wCAch/a+nf89h+R/wAKP7X07/nsPyP+Fdfk0ZNH1Z9w/teH8j+//gHIf2vp3/PYfkf8KP7X07/nsPyP+Fdfk0ZNH1Z9w/te
+H8j+/wD4ByH9r6d/z2H5H/Cj+19O/wCew/I/4V1+TRk0fVn3D+14fyP7/wDgHIf2vp3/AD2H5H/Cj+19O/57D8j/AIV1+TRk0fVn3D+14fyP7/8AgHIf2vp3
+/PYfkf8ACj+19O/57D8j/hXX5NGTR9WfcP7Xh/I/v/4ByH9r6d/z2H5H/Cj+19O/57D8j/hXX5NGTR9WfcP7Xh/I/v8A+Ach/a+nf89h+R/wo/tfTv8AnsPy
+P+Fdfk0ZNH1Z9w/teH8j+/8A4ByH9r6d/wA9h+R/wo/tfTv+ew/I/wCFdfk0ZNH1Z9w/teH8j+//AIByH9r6d/z2H5H/AAo/tfTv+ew/I/4V1+TRk0fVn3D+
+14fyP7/+Ach/a+nf89h+R/wo/tfTv+ew/I/4V1+TRk0fVn3D+14fyP7/APgHIf2vp3/PYfkf8KP7X07/AJ7D8j/hXX5NGTR9WfcP7Xh/I/v/AOAch/a+nf8A
+PYfkf8KP7X07/nsPyP8AhXX5NGTR9WfcP7Xh/I/v/wCAch/a+nf89h+R/wAKP7X07/nsPyP+Fdfk0ZNH1Z9w/teH8j+//gHIf2vp3/PYfkf8KP7X07/nsPyP
++Fdfk0ZNH1Z9w/teH8j+/wD4ByH9r6d/z2H5H/Cj+19O/wCew/I/4V1+TRk0fVn3D+14fyP7/wDgHIf2vp3/AD2H5H/Cj+19O/57D8j/AIV1+TRk0fVn3D+1
+4fyP7/8AgHIf2vp3/PYfkf8ACj+19O/57D8j/hXX5NGTR9WfcP7Xh/I/v/4ByH9r6d/z2H5H/Cj+19O/57D8j/hXX5NGTR9WfcP7Xh/I/v8A+Ach/a+nf89h
++R/wo/tfTv8AnsPyP+Fdfk0ZNH1Z9w/teH8j+/8A4ByH9r6d/wA9h+R/wo/tfTv+ew/I/wCFdfk0ZNH1Z9w/teH8j+//AIByH9r6d/z2H5H/AAo/taybiJjK
+x6Kikk/hiuvyaMmj6s+4v7Xh/J+P/AMTSrSdJJr+7XZLOFVU6lI1zgH3JJJraoorphBRVkeTiK8qk3OQUUUVRiFFFFAH/9L91KKKK0MwopGYIpc9FBPHtXin
+/C//AAB/aX9jbNS+3eX53k/2dc7/ACt2zfjZnbu4z0zVRg3sJs9sopqurYAPJGcd8fSl3Lu25G7071Nhi0Um5c4yMntmgMrcqQe3HNAC0UUUAFFFFABRRRQA
+UUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFKqs7BEGWbpWqmnR4/esWPtxRcaRk0Vtf2db+/50f2db+/50XQ+UxaK2v7Ot/f86P7
+Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7
+Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7
+Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7
+Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7
+Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7
+Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7
+Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86P7Ot/f86LoOUxaK2v7Ot/f86Y2mxEfIxU/nSuhcpkUU6RHicxy
+DBH6im0xBRRRQAUUUUAf/9P91KKKK0MwrxVGb/hpNiSf+RSTn/t/Ne1VB9ltftX27yU+07PL83aPM2Zzt3dduecdM1UZWE0fn1oNz4z1K9tPEd7fWWneJm8R
+tBLPPqs4uMLeFDZmw2GPy2hG1QOxD7s1c8eeJ45Nd1DxjoLvY39l4rtNPWW61OQ3beXeRW8sUVig8tYGTd9/kqd3pX3QfDvh86t/bx0y1Op4x9q8lPPxjH+s
+xu6cdahfwr4Xl1CXVpdHs3vp9vmTtbxmV9pBXc5XJwQCPoK6PrCvexn7N23PjXxrpUs2i/FPximoX0GraJ4rigsJYrqVFtonNkjqkYbYQwlbOQfbFe2+AtHt
+/CHxi8X+D9FkuBo40rS79YJ55JwlzLLcxSOrSszDesa7hnGRmvbX0vTJI54ZLOF47p/NmUxqVkkGPncEYZvlHJ54HoKnFrbLcverCguJFVHlCjeyqSVUt1IB
+JwCcDJqJVrq39dCuTW5PRRRWBYUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBc00A3Tk/wqMfia3Kw9M/4+pf8AdX+d
+blTItBRRRUjCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKK
+KKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAx9UADwt3O4Vn1o6r96D6t/Ks6rRDCiiimIKKKKAP/U
+/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKALmmf8AH1L/ALq/zrcrD0z/AI+p
+f91f51uVMi0FFFc9beLPDl54kvPB9tqEUms6fDHcT2oYebHFNnY5Xrg460rDOhorK0jXNJ16G4n0i5S6jtbia1lKHISe3cpKh91YEH3rVpNAFFFFABRRRQAU
+UUUAFFFFABRWVpet6VrYuzpVylyLG4ktJ9hz5c8PDofdc81q0AFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAB
+RRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBkar96D6t/Ks6tHVfvQfVv5VnVaIYUUUUxBR
+RRQB/9X91KKKK0MwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAuaZ/wAfUv8Aur/OtysP
+TP8Aj6l/3V/nW5UyLQV8a6/4a125+M3jvxz4PiL+IvCyaLPbxfdF7bSQSi6syTx+9VQUJ+7Iqn1r7KqJYIEledI1WSXG9gAGbb0yepx2pwny3FKNz8/dJ8aW
+t74JtRYtfQweJvFXiK6iK3I02IxrcO4W4mYb0Pzjai4ZiD2Bre8FXviT4hWfw00TX9Zv47a7k8UwXT207xyTxWFwI7YPKFVjtUDDYUnrxk19rS6Jo09uLSew
+t5IA5kEbRIUDk5LYIxkk9etWYrGxhKGG3jjMRYptQDaXOWxgcbj19e9bOuuiIVPzPivwC3ibTz8NvFba1qOo6hrmo6vpd5FczFoJre0hvfs4MeAqsDbR/OOS
+SSc5rF+EHijx1q/i3wjf3+pFdT1GS4Gs2098Zd6+VIzxi0CYgaGQLtORwCCWyDX3ctlZoIlS3jUQsWjAUDYzZyV44JyckepqGHSdKtryTULezhiupvvyrGqy
+Nn1YDJ/Gh11roHs/M8K+Keoo3j/w9oHifWLjQfCtxY3s7TQSm38+/ieIRxPMvKhYmdwMjcR3xivMfDE3iXxzq3gTQ9Y1vURpdzb+JwJ4nNvLf2dpd20djNIw
+AIYxNkMACeT0Y19jX2m6fqkP2fUrWK7iBDbJUV1yO+GBGalW0tUaJkhRWgUpGQoBRTjKr6A4HA9BUKqkrWKcNTx34Q6t4hu/hP511LJqWp6dNqlpDJP/AKyf
+7FdTwQeYeMsVRQT3615j8M9d0SPTNH8UXXi7UtR8TXWl3NxqmnZMu+dIfMnTyCuIGhkBWMDGeF+bOa+s4YIbdPLgjWJMlsKABljknA7knJqrb6Vpdpcy3lrZ
+ww3E/wDrJEjVXfP95gMn8aPaLXTcOXY+AvCHjjxE+tFtNv7s2es+F9ZvJFuL/wC2zi4gSJ4ZHCKEgkG9hsQ+uQMA128FtJpuj/DOw8S+JNTs9F8TWD3+q30l
+0yyS6gtrAYITLj9yjBpG2rjJQDOc5+wbfRNGtNxtbC3h3bs7IkXO/wC9nA79/WprnTNNvbVbG8tIp7ZMYikRWQbemFII47Vbrq+iJVM8C/Zq8s+GPFLQXcuo
+QHxNqvlXMwxJNHvUI7cDJK45xz1719F1BBbW1qhjtYkhUnJCKFBPrgVPWM5XdzSKsrBRRRUDCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKA
+CiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDI1X70H1b+VZ1aOq/eg
++rfyrOq0QwooopiCiiigD//W/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKALm
+mf8AH1L/ALq/zrcrD0z/AI+pf91f51uVMi0FYB+0atczoszQWtu5j+Q4aRx97nsB0+tb9Yuif6q7/wCvqf8A9DNC7gw/sO3/AOe8/wD38NH9h2//AD3n/wC/
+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
+UUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAGRqv3oPq38qzq0dV+9B9W/lWdVohhRRRTEFFFFAH//Q/dSiiitDMKKKKACiiigAooooAKKKKACiiigA
+ooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKALmmf8AH1L/ALq/zrcrD0z/AI+pf91f51uVMi0FYJ+0aVdTyJC09rcN5h2csjkf
+Nx3Bxn61vUUkwaMb+24P+fef/v2aP7bg/wCfef8A79mtmiquuwWMb+24P+fef/v2aP7bg/595/8Av2a2aKLrsFjG/tuD/n3n/wC/Zo/tuD/n3n/79mtmii67
+BYxv7bg/595/+/Zo/tuD/n3n/wC/ZrZoouuwWMb+24P+fef/AL9mj+24P+fef/v2a2aKLrsFjG/tuD/n3n/79mj+24P+fef/AL9mtmii67BYxv7bg/595/8A
+v2aP7bg/595/+/ZrZoouuwWMb+24P+fef/v2aP7bg/595/8Av2a2aKLrsFjG/tuD/n3n/wC/Zo/tuD/n3n/79mtmii67BYxv7bg/595/+/Zo/tuD/n3n/wC/
+ZrZoouuwWMb+24P+fef/AL9mj+24P+fef/v2a2aKLrsFjG/tuD/n3n/79mj+24P+fef/AL9mtmii67BYxv7bg/595/8Av2aP7bg/595/+/ZrZoouuwWMb+24
+P+fef/v2aP7bg/595/8Av2a2aKLrsFjG/tuD/n3n/wC/Zo/tuD/n3n/79mtmii67BYxv7bg/595/+/Zo/tuD/n3n/wC/ZrZoouuwWMb+24P+fef/AL9mj+24
+P+fef/v2a2aKLrsFjG/tuD/n3n/79mj+24P+fef/AL9mtmii67BYxv7bg/595/8Av2aP7bg/595/+/ZrZoouuwWMb+24P+fef/v2aP7bg/595/8Av2a2aKLr
+sFjG/tuD/n3n/wC/Zo/tuD/n3n/79mtmii67BYxv7bg/595/+/Zo/tuD/n3n/wC/ZrZoouuwWMb+24P+fef/AL9mj+24P+fef/v2a2aKLrsFjDgS51C+jvZ4
+jBBbBvLVvvMzDBYjsAMgfWtyiipbuCCiiikMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAMjVfvQfVv5VnVo6r96D6t/Ks6rRDCii
+imIKKKKAP//R/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKALmmf8AH1L/ALq/
+zrcrD0z/AI+pf91f51uVMi0FeS+JvjZ4E8Ja/eeG9XmuPtenxxS3Jit5JUhSYFkZ2UEAEAn6CvWq+HPHF+1n8WPiXZS+MB4SXUdP0pF3Wvn/AGjEEysVODjb
+nBxzzV0YKT1JnJrY+ptU+JXhPR7aa/vLlvsMNjDqJuUQtA1vPJ5cZVxwSTjjrg5q0PHnh576TToHknmh1JdJlEcZYR3TQi4Acjouxgd3TkCviHxDJrF34Hnt
+n02fTIv+EA0TbYAOyQyLqDLtAP8AFsA684xmvSmOpW/ji5Nv5saT/EqASbQwDw/2IM5x1TcB7ZFa+wRHtGfYwZT0ING5QcEjNfD3gTRrzSdA+F3jWGe9bWdT
+164sr1pJZGD2k32weW6E4CrsQqccED1rktL1CyRvh9PfXuox+PbrxRax67HI0yqSZJd6Op/d+UCF8rHUY680vq/mP2h+hxIAyeAKQuijLMAOvJr5n/aKutbi
+ufB9rG8cXh+4uroai07yxwF1hzbJK8PzhGbd7FgoNeY+G9DvfEI+Hvh7WdRl1LRLnWtdCi3edY/saWsjRQNI+HeNJAQrHqAMVMaN1e43PWx9zB0J2hgSRnGe
+3rSO6orMedgyQOtfDvgzQZ9E/wCEH8TW0t62pN4t1HR5HlllfdpkTXsUUTq3GxVij2sR1AOea57wJ4j1G/8AiX4R1nTQ1kNbutUjv7Zp7ie6CG2nkVbvePLQ
+o6LtCgYPA4qvq++ovaH2rofjvw/4gvLLTrGSRLu+sBqccMsZjkFsX8vcwPQ7jjBrsa+PPgT/AGjN4l8FXeoCV5X8BQiSSUMWMhvFJDFv4vrzX2HWVWCi7IuE
+roKKKKzKCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKA
+CiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAyNV+9B9W/lWdWjqv3oPq38qzqtEMKKKKYgooooA//0v3UooorQzCiiigAooooAKKKKACiiigAoooo
+AKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigC5pn/AB9S/wC6v863Kw9M/wCPqX/dX+dblTItBVObTtPuZPOuLWKWTj5mRWPH
+uRVyvErS31D4oeINca/vp7Pw1ot2+mw2ts5ha6ngA8+aWRcPtVyY0QED5STnIxhUq8tklds9HA4FVlOc5csYq7e/WySXVvtp1d9D2d7eCQkyRqxYbTkA5AOc
+fTNL9ng3bvLXO7fnAzuxjP1xxmvMf+FNeBP+eF1/4G3H/wAco/4U14E/54XX/gbcf/HKnnq/yr7/APgHT9XwH/P6X/gC/wDkz00W8CqiCNQsZyowMKfUeh5r
+yiH4P6QPENnrd9ql9fQadeNf21pPLuhjuW3bW6bmCb22AnC59qtf8Ka8Cf8APC6/8Dbj/wCOUf8ACmvAn/PC6/8AA24/+OU1VrLZL7/+AJ4bAf8AP6X/AIAv
+/kz02e3t7qJoLqJZo26q6hlP1B4oS3t4xGscSqIuEAUDb249OPSvMv8AhTXgT/nhdf8Agbcf/HKP+FNeBP8Anhdf+Btx/wDHKXPV/lX3/wDAD6vgP+f0v/AF
+/wDJnpwggAUCNQFYsOBwx6ke/J5qKOxsYpGmit40kdtxYIAS2MZJx1wetebf8Ka8Cf8APC6/8Dbj/wCOUf8ACmvAn/PC6/8AA24/+OUc9X+Vff8A8APq+A/5
+/S/8AX/yZ6ckEERUxxqhVdowAML6D29qlryz/hTXgT/nhdf+Btx/8co/4U14E/54XX/gbcf/AByjnq/yr7/+AP6vgP8An9L/AMAX/wAmep0V5Z/wprwJ/wA8
+Lr/wNuP/AI5R/wAKa8Cf88Lr/wADbj/45Rz1f5V9/wDwA+r4D/n9L/wBf/JnqdFeWf8ACmvAn/PC6/8AA24/+OUf8Ka8Cf8APC6/8Dbj/wCOUc9X+Vff/wAA
+Pq+A/wCf0v8AwBf/ACZ6nRXln/CmvAn/ADwuv/A24/8AjlH/AAprwJ/zwuv/AANuP/jlHPV/lX3/APAD6vgP+f0v/AF/8mep0V5Z/wAKa8Cf88Lr/wADbj/4
+5R/wprwJ/wA8Lr/wNuP/AI5Rz1f5V9//AAA+r4D/AJ/S/wDAF/8AJnqdFeWf8Ka8Cf8APC6/8Dbj/wCOUf8ACmvAn/PC6/8AA24/+OUc9X+Vff8A8APq+A/5
+/S/8AX/yZ6nRXln/AAprwJ/zwuv/AANuP/jlH/CmvAn/ADwuv/A24/8AjlHPV/lX3/8AAD6vgP8An9L/AMAX/wAmep0V5Z/wprwJ/wA8Lr/wNuP/AI5R/wAK
+a8Cf88Lr/wADbj/45Rz1f5V9/wDwA+r4D/n9L/wBf/JnqdFeWf8ACmvAn/PC6/8AA24/+OUf8Ka8Cf8APC6/8Dbj/wCOUc9X+Vff/wAAPq+A/wCf0v8AwBf/
+ACZ6nRXln/CmvAn/ADwuv/A24/8AjlH/AAprwJ/zwuv/AANuP/jlHPV/lX3/APAD6vgP+f0v/AF/8mep0V5Z/wAKa8Cf88Lr/wADbj/45R/wprwJ/wA8Lr/w
+NuP/AI5Rz1f5V9//AAA+r4D/AJ/S/wDAF/8AJnqdFeWf8Ka8Cf8APC6/8Dbj/wCOUf8ACmvAn/PC6/8AA24/+OUc9X+Vff8A8APq+A/5/S/8AX/yZ6nRXln/
+AAprwJ/zwuv/AANuP/jlH/CmvAn/ADwuv/A24/8AjlHPV/lX3/8AAD6vgP8An9L/AMAX/wAmep0V5Z/wprwJ/wA8Lr/wNuP/AI5R/wAKa8Cf88Lr/wADbj/4
+5Rz1f5V9/wDwA+r4D/n9L/wBf/JnqdFeWf8ACmvAn/PC6/8AA24/+OUf8Ka8Cf8APC6/8Dbj/wCOUc9X+Vff/wAAPq+A/wCf0v8AwBf/ACZ6nRXln/CmvAn/
+ADwuv/A24/8AjlH/AAprwJ/zwuv/AANuP/jlHPV/lX3/APAD6vgP+f0v/AF/8mep0V5Z/wAKa8Cf88Lr/wADbj/45R/wprwJ/wA8Lr/wNuP/AI5Rz1f5V9//
+AAA+r4D/AJ/S/wDAF/8AJnqdFeWf8Ka8Cf8APC6/8Dbj/wCOUf8ACmvAn/PC6/8AA24/+OUc9X+Vff8A8APq+A/5/S/8AX/yZ6nRXln/AAprwJ/zwuv/AANu
+P/jlH/CmvAvaC6H/AG+3H/xylz1f5V9//AD6vgP+f0v/AABf/JnqdFeNWY1b4f8AjbSPDrX0+o+HfEnnQWy3LeZLZ3kETThBIfmaOSJHOGJKsvBwa9lq6VTm
+vpZo5cfgfYuLUuaMldPyu1qujTTT9NLqzCiiitTgCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDI1X70H1b+VZ1aOq/eg+rfyrOq0
+QwooopiCiiigD//T/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKALmmf8AH1L/
+ALq/zrcrD0z/AI+pf91f51uVMi0FeSfB/wD5Bvif/sZda/8ASt69bryT4P8A/IN8T/8AYy61/wClb1yVP4sPn+h7mD/3HEesP/bj0XXtXTQNFvtbktZ71bGF
+5jBap5k8gQZ2xoSNzHsMjJrSjkWREfBXeAQG4PIzjHrXzx+13d3Vh+y78Vb2xme3uIPDmpPHJGxV0YQMQVI5BHrX57/tM+KXv3+LGr6T9lsPEvg3TbCHT2u5
+rybV5JorCO8S50qCKREhiDSENIFcMyOX4GK6TxD9kiQOp9qMgYBPWvyp8Z6Po/xFs/2oPHl3dS6lJonh7TdR0K4hnfy7W5Tw8Lpbm12HAcyqpLL12gVxHxA1
+PxZ4n8Z+Nn8c67pOjSf2BocmgXesyXkdxbRz6ajy3emLA6h5hetJvCBpCyqpGNooA/Vnxt8QvC3w+s7a68SXTJLfyeTaW0MbTXN1LjOyGGMF3IHJIGFHLEDm
+uQ8P/HDwrrXiK08K6lY6l4c1LUSwsk1W1Nul2yKWZIZFZ0LhQTsLBiASAcGvin4sr4pn8WrF4qubm/vLTQ/BtvdXFjHILn+xry+lHiG6tYkHmgyNHCk2wb0i
+I9qw9J8PWOvfFrXdM8BeHtW0nTrq/wDBx8Oxz208VrFaaffG/wBU1GMSDbCsip5JUlXc4yuHoA/VXIzjPNGRjOeK/HfV38c61488cyax4k0bw341t/GzRaXc
+XzXraxBZx3UYsIrSCJ9slrPbgAhUKEO5c5DY9U8Qans/aJls4769HwYbxNaNqswZvs6eL/LPl24fORYmURGbHyC72qeC9AH6aZGdueeuKMjOM81+MmtePIB4
+y0P4o6ZNZaHev8SYbe/WW4u59ctbAak1jcC+dpBFb2bx/diaMIqsgUk81v3Pg601XwxpPi+e4vTrGo/Gq80l7pLiVZBpNxq9zbS2ikHi3eLgqOOc9aAP18BB
+GQcg1xfjPx/4e8Broba+8ijxFqtro9p5a783d4WEQbkYU7Tk9q/LTx3Do3hHXtU8DXd3c6V4J034yaLb+TFLKscNje+HluLmIFTkW7yszSAfKAWPTNajyae3
+jabT/AMzXfw8s/iz4O/sZomaW0S4ayJ1BLVzkGJZtudp2hy4HOaAP1ryM4zzS1+O/wAGX8caz4i8Harr/iLRtH+IB8VznVUdr19euFW6mFzYzQhigtzb8RsU
+ESqEZT0NfsRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAeUfEP/AJG34bf9h2f/ANNV
+9Xq9eUfEP/kbfht/2HZv/TVfV6vXPR+Kfr+iPazP/d8L/gf/AKcmFFFFdB4oUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAZGq/eg+
+rfyrOrR1X70H1b+VZ1WiGFFFFMQUUUUAf//U/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigA
+ooooAKKKKALmmf8AH1L/ALq/zrcrD0z/AI+pf91f51uVMi0FeSfB/wD5B3icdx4l1r/0qc163XjdzYeKvAHiPVNY8NaYdd0LXpvtdxZxOsdzbXZVUkki3kK6
+ShQWUkENkg8kVyV9JRn0V/xPdytKpRrYZNKUuVq7snyt6XeidndX7W3aOg+K/wAOrD4tfD7Wfhxq17PYadr8P2a7e22iV7Z2HmxAsGwJEyhIGQCcEHBrrxoW
+i+YspsYWkWIQh2jUv5YGNu4jOMcYrz3/AIWbq3/Qia9/37tf/kij/hZurf8AQia9/wB+7X/5Ip/Wof0mT/YGK7L/AMCj/wDJHpMOmabbQNa29rFHC6hGRUUK
+yAbQpAGCAOMenFR3Oj6RevFJeWUE7W+PLLxqxTHTbkcfhXnX/CzdW/6ETXv+/dr/APJFH/CzdW/6ETXv+/dr/wDJFH1qH9Jh/YGK7L/wKP8A8kbHjn4ZeD/i
+Gtm/iS0Y3enMzWl3byPb3VuXGG8qaMq6hsDIBwcVS8F/CXwh4G1OfXdMF3earcReQ95f3c15cGLIbYHmZiFyAcD0FVP+Fm6t/wBCJr3/AH7tf/kij/hZurf9
+CJr3/fu1/wDkij61D+kw/sDFdl/4FH/5I9Hl0nSprxNRms4Xuo/uytGpkH0YjNSmwsTE0Bt4zE7+Yy7BtL53biMYznnPrzXmf/CzdW/6ETXv+/dr/wDJFH/C
+zdW/6ETXv+/dr/8AJFH1qH9Jh/YGK7L/AMCj/wDJHoMmg6HK1w0un27m6wZiYkJkxz83HPI71cFjZBBGLeMKr+aBsGBJnO8DH3s85615l/ws3Vv+hE17/v3a
+/wDyRR/ws3Vv+hE17/v3a/8AyRR9ah/SYf2Biuy/8Cj/APJF3x78LtA+IF74YvdUZoW8MazDrcYiC4nnhgmtws2QdylJjnvwOcV3cGl6ZawR2ttaQxQxNvRF
+jUKrj+IADAPvXm//AAs3Vv8AoRNe/wC/dr/8kUf8LN1b/oRNe/792v8A8kUfWof0mH9gYrsv/Ao//JHo66TpS3x1NbOEXh4MwjXzD/wLGa0K8o/4Wbq3/Qia
+9/37tf8A5Io/4Wbq3/Qia9/37tf/AJIo+tQ/pMP7AxXZf+BR/wDkj1eivKP+Fm6t/wBCJr3/AH7tf/kij/hZurf9CJr3/fu1/wDkij61D+kw/sDFdl/4FH/5
+I9Xoryj/AIWbq3/Qia9/37tf/kij/hZurf8AQia9/wB+7X/5Io+tQ/pMP7AxXZf+BR/+SPV6K8o/4Wbq3/Qia9/37tf/AJIo/wCFm6t/0Imvf9+7X/5Io+tQ
+/pMP7AxXZf8AgUf/AJI9Xoryj/hZurf9CJr3/fu1/wDkij/hZurf9CJr3/fu1/8Akij61D+kw/sDFdl/4FH/AOSPV6K8o/4Wbq3/AEImvf8Afu1/+SKP+Fm6
+t/0Imvf9+7X/AOSKPrUP6TD+wMV2X/gUf/kj1eivKP8AhZurf9CJr3/fu1/+SKP+Fm6t/wBCJr3/AH7tf/kij61D+kw/sDFdl/4FH/5I9Xoryj/hZurf9CJr
+3/fu1/8Akij/AIWbq3/Qia9/37tf/kij61D+kw/sDFdl/wCBR/8Akj1eivKP+Fm6t/0Imvf9+7X/AOSKP+Fm6t/0Imvf9+7X/wCSKPrUP6TD+wMV2X/gUf8A
+5I9Xoryj/hZurf8AQia9/wB+7X/5Io/4Wbq3/Qia9/37tf8A5Io+tQ/pMP7AxXZf+BR/+SPV6K8o/wCFm6t/0Imvf9+7X/5Io/4Wbq3/AEImvf8Afu1/+SKP
+rUP6TD+wMV2X/gUf/kj1eivKP+Fm6t/0Imvf9+7X/wCSKP8AhZurf9CJr3/fu1/+SKPrUP6TD+wMV2X/AIFH/wCSPV6K8o/4Wbq3/Qia9/37tf8A5Io/4Wbq
+3/Qia9/37tf/AJIo+tQ/pMP7AxXZf+BR/wDkj1eivKP+Fm6t/wBCJr3/AH7tf/kij/hZurf9CJr3/fu1/wDkij61D+kw/sDFdl/4FH/5I9Xoryj/AIWbq3/Q
+ia9/37tf/kij/hZurf8AQia9/wB+7X/5Io+tQ/pMP7AxXZf+BR/+SPV6K8o/4Wbq3/Qia9/37tf/AJIo/wCFm6t/0Imvf9+7X/5Io+tQ/pMP7AxXZf8AgUf/
+AJI9Xoryj/hZurf9CJr3/fu1/wDkij/hZmr9vAmvZ90tf/kij61D+kw/sDFdl/4FH/5IPiHz4u+Gw7/27Of/AClX1er15FoeleKPFni208aeLrIaRZ6PHKum
+6eXEkwlnXZJcTsvyhtmURFyAGYkknj12lh7tyl3f6JBnFoxo0LpuEbOzuruUpWutHZNXtpcKKKK6TxQooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKK
+ACiiigAooooAyNV+9B9W/lWdWjqv3oPq38qzqtEMKKKKYgooooA//9X91KKKK0MwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKK
+KACiiigAooooAKKKKACiiigAooooAuaZ/wAfUv8Aur/OtysPTP8Aj6l/3V/nW5UyLQUUV494k+NXh3w14j1Lw1Lpeq6hPo8UE15JZWvnxQJcKWQsQ4b7qk4C
+k8URi3sDaW57DRWTp2u6Rq2l2Otafdxy2WpRxy28oYBZUlUMhXPqDmtCW4t4GRJpVjaU7UDMAWPoM9TSsMmorAsfFGgalreo+HLG9jl1LShEbmAH5o/OBZM/
+UDt071W8TeMND8KeHrvxRqcxexsSglaHEjAu6xgYB67mGaOV7CudRRSMyopZiAAMknoBUSXEEkP2iORWixneCCuB3z0pDJqKiWeB4ftCSK0WM7wQVx656Yrn
+dL8XaLrGu6v4esZC1zoiWz3DYHl7btGeMq2eeFOfSnYLnT0VFDPBcxia3kWWM9GQhgce4qWkAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQ
+AUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBkar96D6
+t/Ks6tHVfvQfVv5VnVaIYUUUUxBRRRQB/9b91KKKK0MwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACi
+iigAooooAuaZ/wAfUv8Aur/OtysPTP8Aj6l/3V/nW5UyLQV8ry+E/iBrXxl+IR8Oa2fD2nXdro8Ushs1mab9zMpMMj/KGQHBwDgkZr6opMAc04T5bilG58Z6
+34U8D+CfEsnhvx3p13f+GtO8OWNjoG2Ga6VXgMq3Kr5QO25f90QxxkdDwa4nxTY67pmheGtU8ZQSar4jg8M20MmnX1nPcx3Mys7bbe4tzmG8JIWRm4J2nnGR
++gDLG+N4DY5GecGhlRiCwBK8jPatViCHSPizVLa18N+KfinrUXhaSXWtY0SxurS3WOQPOhgZLtBPEPvK+N4DB2xx2ry06XqjaZ4+sdBtvP0u80bRpI00/Tri
+ztXuU1Bg/lxzZd5FTG9uuMZ6V+kxVCdxAz0zSBI1G1VAHsKaxFugOkeK/He3uZ/DOkGWGe50SHWLOTWYrdWd304b94KJ8zIJPLZ1AJKA8GvKfEdr4Qk8L20v
+g7Sr+LwUniS2l1mJIZkintfIYM0MB+cwLP5RlCoA21jg8k/YR2kYPINNCoF2AAL0x2rOFWysU4XZ8J39ik1pq91oljeL8MX8SaXJLbJDKgktFt2F48cGBJ9n
+Nx5JZQvzbXIGOvPalo07xfEmf4badc2Xhy61Hw3I4a1nEcunxhvtfkw/JI0QPLouCV3YHIz+hoWMLsAAXpjt+VKFQDaAAOmK0WJ8iXSPmv8AZ80z7He+Kr3T
+7tZdJu5LQxQ29hNYWaTLGwleBJ2LHeNm/AA3L3Oa+lqaqog2oAoHYcU7IrGpPmdy4qysFFGRRkVBQUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZ
+FGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUZFGRQAUUUUAFFFFABRRRQAUUUUAFFFFAB
+RRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBkar96D6t/Ks6tHVfvQfVv5VnVaIYUUUUxBRRRQB/9f91KKKK0MwooooAKKKKACiiigAooooAKKKKACiiigA
+ooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAuaZ/wAfUv8Aur/OtysPTP8Aj6l/3V/nW5UyLQVzyw/2zc3D3LN9lt5DEkYOAzL95mx1
+54A9q6GsXRP9Vd/9fU//AKGaF3Bjv7A0f/n1Sj+wNH/59Uql4z8WaN4C8I61438RyNFpWgWc9/duil2WC2jMkhCjkkKpwB1rnvEfxU8H+FND8OeJdbnkg03x
+Re2FhaT+WSqzalxbeaf+WauxVNx4DMoPWjmfcLI67+wNH/59Uo/sDR/+fVKwPFHxC8M+ENe8MeGNXmf+0/GF5JZadBEhkaR4YXuJXbH3Y440JZzwMgdSK574
+tfGz4d/BPR7fWfH9+9rHdvshihhkuJpMMqswSMEhELrvdsKuRk5IBOd9wsj0D+wNH/59Uo/sDR/+fVK4X4jfF7wp8M7jStN1iK91HVdcM32PT9MtZLy7ljtw
+GmlEcY4jjDLuZiBllAySBXJeJv2nfgz4T+Gth8V9U1pm0HVFkNt5NvNJcuYCVnUwBfMQwEMJt4XyyCGweKOd9wsj2f8AsDR/+fVKP7A0f/n1SuI+IXxc8J/D
+aHSBrKXl9f6/I0Wn2Gn2z3d5cmNPMkKRJztjTl2YhVyMnJAPQeBfHfhn4keGrfxX4TuTc2E7yxHfG8MsU0DmKaGWKQK8ckcisjowBBBo533CyNf+wNH/AOfV
+KP7A0f8A59UrYoo533CyMf8AsDR/+fVKP7A0f/n1StiijnfcLIx/7A0f/n1Sj+wNH/59UrYoo533CyMf+wNH/wCfVKP7A0f/AJ9UrYoo533CyMf+wNH/AOfV
+KP7A0f8A59UrYoo533CyMf8AsDR/+fVKP7A0f/n1StiijnfcLIx/7A0f/n1Sj+wNH/59UrYoo533CyMf+wNH/wCfVKP7A0f/AJ9UrYoo533CyMf+wNH/AOfV
+KP7A0f8A59UrYoo533CyMf8AsDR/+fVKP7A0f/n1StiijnfcLIx/7A0f/n1Sj+wNH/59UrYoo533CyMf+wNH/wCfVKP7A0f/AJ9UrYoo533CyMf+wNH/AOfV
+KP7A0f8A59UrYoo533CyMf8AsDR/+fVKP7A0f/n1StiijnfcLIx/7A0f/n1Sj+wNH/59UrYoo533CyMf+wNH/wCfVKP7A0f/AJ9UrYoo533CyMf+wNH/AOfV
+KP7A0f8A59UrYoo533CyMf8AsDR/+fVKP7A0f/n1StiijnfcLIx/7A0f/n1Sj+wNH/59UrYoo533CyMCON9Jv4LaN2e0u9yhWOfLkUFhgnnBAPFb9Y2p/wDH
+7pX/AF8N/wCiZK2aJdGCCiiipGFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAGRqv3oPq38qzq0dV+9B9W/lWdVohhRRRTEFFFFAH/
+0P3UooorQzCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigC5pn/AB9S/wC6v863Kw9M/wCP
+qX/dX+dblTItBWLon+qu/wDr6n/9DNbVYuif6q7/AOvqf/0M0LYGeQ/tSwT3P7NXxVt7aNppZfC+sKiICzMxs5QAAOSSegFeM2njD4MftJfBQ/ATQ/E0c+u6
+n4fijjVIpkltbq1hR4pwXRQGgnVHHOcrX26yhgVYZB4INQx2ttE2+KFEb1VQD+lSM/Pn4Hat8Sfjx4m1D4y6jp6aR4g8C6FH4V06HU4JfsyeIJAkuuXGwFGa
+PzEhgRkYZVWweTV/9sHxXJoH7MGteHfitqOmnxrrMAW1j063nVJ1ivYHYQo5lcbY9pfLckZ6V9+KiJkIoXJycDHJ70yW3gmwZo1k29NwBx+dAHxB4g+J/gbT
+fj54P+OdzqqS+ANT8LavokWrrHI9rBqKX1tP5bkKShmSJwpIAYx7Qc4B+f8Axzr2i+Hf2IfiIfE+7Sr/AOIt54s1Lw9ZXEEi3UtpqGoSTwqsQUsjSRukmwgH
+5xnnNfq6ba2MYhMSeWOQu0Y/Klkt7eUKJYlcL0BUHH0oA+HfFHxJ8FR/Fz4VfHBdUW58Bw6P4g0ObVESRra0v7hrKWLzTtygkW2ljDEY3YXOWGfRf2UoLy58
+MeNvGDW0trpnjHxfrWsaWs8bQu+nzukcU3luAyicxNKoYAlXBxzX079mt/L8nyk8vrt2jH5VKqqoCqMAcACgBaKKKACiiigAooooAKKKKACiiigAooooAKKK
+KACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAMbU/8Aj90r/r4b/wBEyVs1jan/AMfulD/p4b/0TJWzVS2QkFFFFSMK
+KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAMjVfvQfVv5VnVo6r96D6t/Ks6rRDCiiimIKKKKAP/9H91KKKK0MwooooAKKKKACiiigA
+ooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAuaZ/wAfUv8Aur/OtysPTP8Aj6l/3V/nW5UyLQViSQXthdS3Nggn
+huDukiJ2sHxjcp6cgcg/WtuikmDMb+0dQ/6Bkv8A33H/APFUf2jqH/QMl/77j/8Aiq2aKfMuwWMb+0dQ/wCgZL/33H/8VR/aOof9AyX/AL7j/wDiq2aKfMuw
+WMb+0dQ/6Bkv/fcf/wAVR/aOof8AQMl/77j/APiq2aKOZdgsY39o6h/0DJf++4//AIqj+0dQ/wCgZL/33H/8VWzRRzLsFjG/tHUP+gZL/wB9x/8AxVH9o6h/
+0DJf++4//iq2aKOZdgsY39o6h/0DJf8AvuP/AOKo/tHUP+gZL/33H/8AFVs0Ucy7BYxv7R1D/oGS/wDfcf8A8VR/aOof9AyX/vuP/wCKrZoo5l2Cxjf2jqH/
+AEDJf++4/wD4qj+0dQ/6Bkv/AH3H/wDFVs0Ucy7BYxv7R1D/AKBkv/fcf/xVH9o6h/0DJf8AvuP/AOKrZoo5l2Cxjf2jqH/QMl/77j/+Ko/tHUP+gZL/AN9x
+/wDxVbNFHMuwWMb+0dQ/6Bkv/fcf/wAVR/aOof8AQMl/77j/APiq2aKOZdgsY39o6h/0DJf++4//AIqj+0dQ/wCgZL/33H/8VWzRRzLsFjG/tHUP+gZL/wB9
+x/8AxVH9o6h/0DJf++4//iq2aKOZdgsY39o6h/0DJf8AvuP/AOKo/tHUP+gZL/33H/8AFVs0Ucy7BYxv7R1D/oGS/wDfcf8A8VR/aOof9AyX/vuP/wCKrZoo
+5l2Cxjf2jqH/AEDJf++4/wD4qj+0dQ/6Bkv/AH3H/wDFVs0Ucy7BYxv7R1D/AKBkv/fcf/xVH9o6h/0DJf8AvuP/AOKrZoo5l2Cxjf2jqH/QMl/77j/+Ko/t
+HUP+gZL/AN9x/wDxVbNFHMuwWMb+0dQ/6Bkv/fcf/wAVR/aOof8AQMl/77j/APiq2aKOZdgsY39o6h/0DJf++4//AIqj+0dQ/wCgZL/33H/8VWzRRzLsFjG/
+tHUP+gZL/wB9x/8AxVH9o6h/0DJf++4//iq2aKOZdgsY39o6h/0DJf8AvuP/AOKo/tHUP+gZL/33H/8AFVs0Ucy7BYxv7R1D/oGS/wDfcf8A8VSf2jqP/QMl
+/wC+4/8A4qtqijmXYLGNb215c3i6hqCrF5QIiiU7tu7qzHuccDHAFbNFFS3caQUUUUgCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiig
+DI1X70H1b+VZ1aOq/eg+rfyrOq0QwooopiCiiigD/9L91KKKK0MwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoooo
+AKKKKACiiigAooooAuaZ/wAfUv8Aur/OtysPTP8Aj6l/3V/nW5UyLQUUVhajrH2WTyIFDOOpPQURi3ogbsbtFcd/b176J+VH9vXvon5VfsZC50djRXHf29e+
+iflR/b176J+VHsZBzo7GiuO/t699E/Kj+3r30T8qPYyDnR2NFcd/b176J+VH9vXvon5UexkHOjsaK44a9eA8hD+BrotPv0voi4G114YVMqbWrBSTL9FFFQUF
+FFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRR
+QAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBkar96D6t/Ks6tHVfvQfVv5VnVaIYUUUUxBRRRQB//T/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKK
+KACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKALmmf8AH1L/ALq/zrcrD0z/AI+pf91f51uVMi0Fef6hzfT/AO+a9Arz/UP+P6f/AHzWtDcm
+exTooryX4u+Ntd8JafoWk+Eo4H1/xZqsGk2T3ILQQNIjyyzyKpBYRRRswUEZbA6ZrpbMj1qivKdD0f4q6D4it5NX8RweJdAnilN0JrRLW7t5VGY2t/s4CujH
+IZHGRwQx6Vg6J8c7LUtfsdA1fQLvRZdXtry5sftE1u8kgsUEksc0MTs8Emw7grj1BwRilcdj3SivAPCfx+03xM3hO7u/D99o+keNbeWbTb65eEo7QwG4dJI0
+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
+KT6Y61+nem6dY6Rp9tpWmQrbWlnGkMMSDCpHGNqqB6ADFXaK+S4j4vx+ayi8bUvy7KySXyR6OCy6jh01SVrhRRRXzR3BRRRQAUUUUAFFFFABRRRQAUUUUAFF
+FFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAZGq/eg+rfyrOrQ1X70H1b+VZ9WiGFFFFMQUUUUAf/W
+/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAHW9wLW6Er/AOrcbWPp6GulBDAM
+pyD3rl2UMMHpUKpPFxbzNGvoDxSaKTOvork99/8A8/TUb7//AJ+mpco7nWUVye+//wCfpqN9/wD8/TUcoXOsork99/8A8/TUb7//AJ+mo5QudZRXJ77/AP5+
+mo33/wDz9NRyhc6yiuT33/8Az9NRvv8A/n6ajlC51lFcnvv/APn6ajff/wDP01HKFzrKK5Pff/8AP01G+/8A+fpqOULnWUVye+//AOfpqN9//wA/TUcoXOso
+rk99/wD8/TUb7/8A5+mo5QudZRXJ77//AJ+mo33/APz9NRyhc6yiuT33/wDz9NRvv/8An6ajlC51lFcnvv8A/n6ajff/APP01HKFzrKK5Pff/wDP01G+/wD+
+fpqOULnWUVye+/8A+fpqN9//AM/TUcoXOsork99//wA/TUb7/wD5+mo5QudZRXJ77/8A5+mo33//AD9NRyhc6yiuT33/APz9NRvv/wDn6ajlC51lFcnvv/8A
+n6ajff8A/P01HKFzrKK5Pff/APP01G+//wCfpqOULnWUVye+/wD+fpqN9/8A8/TUcoXOsork99//AM/TUb7/AP5+mo5QudZRXJ77/wD5+mo33/8Az9NRyhc6
+yiuT33//AD9NRvv/APn6ajlC51lFcnvv/wDn6ajff/8AP01HKFzrKK5Pff8A/P01G+//AOfpqOULnWUVye+//wCfpqN9/wD8/TUcoXOsork99/8A8/TUb7//
+AJ+mo5QudZRXJ77/AP5+mo33/wDz9NRyhc6yiuT33/8Az9NRvv8A/n6ajlC51lFcnvv/APn6ajff/wDP01HKFzrKK5Pff/8AP01G+/8A+fpqOULnWUVye+//
+AOfpqN9//wA/TUcoXOsork99/wD8/TUb7/8A5+mo5QudZRXJ77//AJ+mo33/APz9NRyhc6yiuT33/wDz9NRvv/8An6ajlC51lFcnvv8A/n6amutzKNs07Ovp
+nijlDmLd5crdXIERzHFkZ9SfSoqaqKihV4Ap1UQwooooAKKKKAP/1/3UooorQzCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoooo
+AKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACi
+iigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoooo
+A//Q/dSiiitDMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigA
+ooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKK
+KACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9k=
+  </script>
+<!--
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+-->
+</body>
+</html>
