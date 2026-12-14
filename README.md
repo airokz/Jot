@@ -2,13 +2,13 @@
 
 A small, personal notepad in one HTML file. Start a quick note, arrange text and screenshots on a canvas, then save it into a project folder.
 
-**[Download index.html](https://github.com/airokz/Jot/raw/refs/heads/main/index.html)** · Open it in Chrome and bookmark it with Cmd+D.
+**[Try it in your browser →](https://airokz.github.io/Jot/)** · [Download index.html](https://github.com/airokz/Jot/raw/refs/heads/main/index.html)
 
 ![Jot editing a fictional billing review with Finder projects in the sidebar, rich-text cards, a connector, and an annotated screenshot on the canvas](docs/screenshot.png)
 
 ## Use it
 
-Open [index.html](index.html) from your computer in desktop Chrome. The HTML file is the whole application. It runs offline and needs no install, build step, server, or account.
+Open the [live demo](https://airokz.github.io/Jot/) in desktop Chrome. For offline use, download [index.html](https://github.com/airokz/Jot/raw/refs/heads/main/index.html), open it in Chrome, and bookmark it with Cmd+D. The HTML file is the whole application.
 
 - Click **Quick note** to start writing. Press **Save** and choose a Finder folder. Jot writes an HTML file and moves the note under **Projects**. Later saves update that file.
 - Open a Finder folder under **Projects** to see its HTML files. Use the plus button beside the folder to start a note there.
@@ -54,6 +54,8 @@ Jot has no analytics, accounts, remote assets, or backend. Your notes stay in br
 Use desktop Chrome for Finder folder access. The browser may restrict access to broad locations such as the Desktop root. Select a dedicated subfolder if Chrome declines access.
 
 Edit `index.html` and reload it. Keep the application self-contained. The README and its screenshots are only needed for the repository.
+
+GitHub Actions publishes the same `index.html` to [GitHub Pages](https://airokz.github.io/Jot/) when the app or deployment workflow changes on `main`.
 
 ## License
 
